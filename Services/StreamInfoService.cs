@@ -11,11 +11,11 @@ namespace RadioDeck.Services;
 public class StreamInfoService
 {
     private readonly HttpClient _http;
-
     public StreamInfoService()
     {
-        _http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        _http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromSeconds(6) };
         _http.DefaultRequestHeaders.Add("Icy-MetaData", "1");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("VLC/3.0.20 LibVLC/3.0.20");
     }
 
     public async Task<string?> ResolveStationNameAsync(string url)
@@ -39,17 +39,23 @@ public class StreamInfoService
             if (!resp.Headers.TryGetValues("icy-metaint", out var mVals) || !int.TryParse(mVals.FirstOrDefault(), out int metaInt) || metaInt <= 0) return null;
             await using var stream = await resp.Content.ReadAsStreamAsync();
             var skip = new byte[Math.Min(metaInt, 8192)];
-            int rem = metaInt;
-            while (rem > 0) { int r = await stream.ReadAsync(skip.AsMemory(0, Math.Min(rem, skip.Length))); if (r <= 0) return null; rem -= r; }
-            int lenByte = stream.ReadByte();
-            if (lenByte <= 0) return null;
-            var metaBuf = new byte[lenByte * 16];
-            int off = 0;
-            while (off < metaBuf.Length) { int r = await stream.ReadAsync(metaBuf.AsMemory(off, metaBuf.Length - off)); if (r <= 0) break; off += r; }
-            var text = Encoding.UTF8.GetString(metaBuf, 0, off);
-            var m = Regex.Match(text, "StreamTitle='(.*?)';");
-            return m.Success && !string.IsNullOrWhiteSpace(m.Groups[1].Value) ? m.Groups[1].Value.Trim() : null;
+            for (int block = 0; block < 3; block++)
+            {
+                int rem = metaInt;
+                while (rem > 0) { int r = await stream.ReadAsync(skip.AsMemory(0, Math.Min(rem, skip.Length))); if (r <= 0) return null; rem -= r; }
+                int lenByte = stream.ReadByte();
+                if (lenByte == -1) return null;
+                if (lenByte == 0) continue;
+                var metaBuf = new byte[lenByte * 16];
+                int off = 0;
+                while (off < metaBuf.Length) { int r = await stream.ReadAsync(metaBuf.AsMemory(off, metaBuf.Length - off)); if (r <= 0) break; off += r; }
+                var text = Encoding.UTF8.GetString(metaBuf, 0, off);
+                if (text.Contains('\uFFFD')) text = Encoding.Latin1.GetString(metaBuf, 0, off);
+                var m = Regex.Match(text, "StreamTitle='(.*?)';");
+                if (m.Success && !string.IsNullOrWhiteSpace(m.Groups[1].Value)) return m.Groups[1].Value.Trim();
+            }
         }
-        catch { return null; }
+        catch { }
+        return null;
     }
 }
