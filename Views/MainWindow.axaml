@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:RadioDeck.ViewModels" xmlns:controls="using:RadioDeck.Controls"
+﻿<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:RadioDeck.ViewModels" xmlns:controls="using:RadioDeck.Controls"
         x:Class="RadioDeck.Views.MainWindow" x:DataType="vm:MainViewModel" Title="RadioDeck"
         SizeToContent="Width" Height="450" CanResize="False"
         WindowDecorations="None" TransparencyLevelHint="Transparent" Background="Transparent" WindowStartupLocation="CenterScreen">
