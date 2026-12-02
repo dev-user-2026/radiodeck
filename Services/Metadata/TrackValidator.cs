@@ -18,7 +18,7 @@ public static class TrackValidator
     {
         if (string.IsNullOrWhiteSpace(raw)) return false;
         var s = CleanTitle(raw, stationName);
-        if (s.Length <= 4 || s.StartsWith("***") || (!s.Contains('-') && !s.Contains('/'))) return false;
+        if (s.Length <= 4 || s.StartsWith("***") || s.Equals("mp3", StringComparison.OrdinalIgnoreCase) || s.Equals("aac", StringComparison.OrdinalIgnoreCase) || s.Equals("stream", StringComparison.OrdinalIgnoreCase)) return false;
         if (s.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".aac", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)) return false;
         if (s.Contains("Das Beste", StringComparison.OrdinalIgnoreCase) || s.Contains("Werbung", StringComparison.OrdinalIgnoreCase) || s.Contains("Nachrichten", StringComparison.OrdinalIgnoreCase)) return false;
         if (!string.IsNullOrWhiteSpace(stationName) && Regex.Replace(s, @"[\s\-/]+", "").Equals(Regex.Replace(stationName, @"[\s\-/]+", ""), StringComparison.OrdinalIgnoreCase)) return false;
