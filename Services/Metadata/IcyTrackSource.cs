@@ -44,7 +44,7 @@ public class IcyTrackSource : ITrackSource
                 int metaInt = int.Parse(string.Join("", vals));
                 await using var stream = await resp.Content.ReadAsStreamAsync(ct);
                 var buf = new byte[metaInt];
-                for (int blk = 0; blk < 4; blk++)
+                for (int blk = 0; blk < 8; blk++)
                 {
                     int off = 0;
                     while (off < metaInt)
@@ -64,7 +64,7 @@ public class IcyTrackSource : ITrackSource
                         moff += r;
                     }
                     var raw = Encoding.UTF8.GetString(mb).TrimEnd('\0');
-                    if (raw.Contains("AdCreativeId=", StringComparison.OrdinalIgnoreCase)) return new TrackResult("", IsBreak: true);
+                    if (raw.Contains("AdCreativeId=", StringComparison.OrdinalIgnoreCase) || (raw.Contains("***") && !raw.Contains("Einfach gute Musik", StringComparison.OrdinalIgnoreCase))) return new TrackResult("", IsBreak: true);
                     var m = Regex.Match(raw, "StreamTitle='(.*?)';");
                     if (!m.Success) return null;
                     var title = m.Groups[1].Value.Trim();
