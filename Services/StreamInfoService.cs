@@ -10,24 +10,21 @@ namespace RadioDeck.Services;
 
 public class StreamInfoService
 {
-    private readonly HttpClient _http;
-    public StreamInfoService()
+    private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromSeconds(6) };
+
+    private async Task<HttpResponseMessage> GetIcyAsync(Uri uri)
     {
-        _http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromSeconds(6) };
-        _http.DefaultRequestHeaders.Add("Icy-MetaData", "1");
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("VLC/3.0.20 LibVLC/3.0.20");
+        var req = new HttpRequestMessage(HttpMethod.Get, uri);
+        req.Headers.TryAddWithoutValidation("Icy-MetaData", "1");
+        req.Headers.TryAddWithoutValidation("User-Agent", "VLC/3.0.20 LibVLC/3.0.20");
+        return await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
     }
 
     public async Task<string?> ResolveStationNameAsync(string url)
     {
         if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)) return null;
-        try
-        {
-            using var resp = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
-            if (resp.Headers.TryGetValues("icy-name", out var vals) && vals.FirstOrDefault()?.Trim() is { Length: > 0 } name) return name;
-        }
-        catch { }
-        return null;
+        try { using var resp = await GetIcyAsync(uri); return resp.Headers.FirstOrDefault(h => h.Key.Equals("icy-name", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault()?.Trim(); }
+        catch { return null; }
     }
 
     public async Task<string?> FetchCurrentTrackAsync(string url)
@@ -35,8 +32,9 @@ public class StreamInfoService
         if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)) return null;
         try
         {
-            using var resp = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
-            if (!resp.Headers.TryGetValues("icy-metaint", out var mVals) || !int.TryParse(mVals.FirstOrDefault(), out int metaInt) || metaInt <= 0) return null;
+            using var resp = await GetIcyAsync(uri);
+            var hVal = resp.Headers.FirstOrDefault(h => h.Key.Equals("icy-metaint", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault();
+            if (!int.TryParse(hVal, out int metaInt) || metaInt <= 0) return null;
             await using var stream = await resp.Content.ReadAsStreamAsync();
             var skip = new byte[Math.Min(metaInt, 8192)];
             for (int block = 0; block < 3; block++)

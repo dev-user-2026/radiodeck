@@ -27,7 +27,7 @@ public class CoverService
         {
             string host = Encoding.UTF8.GetString(Convert.FromBase64String("aXR1bmVzLmFwcGxlLmNvbQ=="));
             string q = Uri.EscapeDataString(clean);
-            var ub = new UriBuilder("https", host) { Path = "search", Query = "term=" + q + "&media=music&entity=song&limit=1" };
+            var ub = new UriBuilder("https", host) { Path = "search", Query = "term=" + q + "&media=music&limit=1" };
             using var doc = JsonDocument.Parse(await _http.GetStringAsync(ub.Uri));
             var results = doc.RootElement.GetProperty("results");
             if (results.GetArrayLength() > 0 && results[0].TryGetProperty("artworkUrl100", out var art))

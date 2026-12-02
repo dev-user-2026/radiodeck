@@ -93,9 +93,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             var t = m.Tracks.FirstOrDefault(x => x.TrackType == TrackType.Audio);
             if (t.Bitrate > 0) StreamQuality = $"● {t.Codec} · {t.Bitrate / 1000} kbps";
             else if (_player.IsPlaying && StreamQuality.StartsWith("● Verbinde")) StreamQuality = "● Live";
-            var np = m.Meta(MetadataType.NowPlaying);
-            if (!string.IsNullOrWhiteSpace(np) && !np.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && np != SelectedStation?.Name && np != CurrentTitle) ApplyTitle(np);
-            else if (++_metaTick % 8 == 1 && SelectedStation != null) _ = PollIcyAsync(SelectedStation.Url);
+            var np = m.Meta(MetadataType.NowPlaying) ?? m.Meta(MetadataType.Description) ?? m.Meta(MetadataType.Title);
+            bool valid = !string.IsNullOrWhiteSpace(np) && !np.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && !np.EndsWith(".aac", StringComparison.OrdinalIgnoreCase) && !np.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase) && !np.Equals(SelectedStation?.Name, StringComparison.OrdinalIgnoreCase);
+            if (valid && np != CurrentTitle) ApplyTitle(np!);
+            else if (++_metaTick % 6 == 1 && SelectedStation != null) _ = PollIcyAsync(SelectedStation.Url);
             else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = "Live-Stream";
         }
         if (_sleepSec > 0 && --_sleepSec >= 0)
@@ -133,7 +134,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         CurrentTitle = $"Verbinde mit {SelectedStation.Name}..."; StreamQuality = "● Verbinde..."; AlbumCover = null;
         LastPlayedUrl = SelectedStation.Url; Save();
         var media = new Media(_libVlc, new Uri(SelectedStation.Url));
-        media.MetaChanged += OnMetaChanged;
+        media.MetaChanged += OnMetaChanged; _ = media.Parse(MediaParseOptions.ParseNetwork);
         ApplyVol(); _player.Mute = IsMuted; _player.Play(media);
     }
 
