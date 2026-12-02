@@ -99,7 +99,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             if (t.Bitrate > 0) StreamQuality = $"{(System.Text.Encoding.ASCII.GetString(BitConverter.GetBytes(t.Codec)).Trim().ToUpperInvariant() is var fc && (fc.Contains("MP4") || fc.Contains("AAC")) ? "AAC" : fc)} \u00B7 {t.Bitrate / 1000} kbps";
             else if (_player.IsPlaying && StreamQuality.StartsWith("\u25CF Verbinde")) StreamQuality = "Live";
             var np = new[] { m.Meta(MetadataType.NowPlaying), m.Meta(MetadataType.Title) }.FirstOrDefault(x => IsValidTrack(x)) ?? m.Meta(MetadataType.NowPlaying);
-            if (IsValidTrack(np) && np != CurrentTitle) ApplyTitle(new TrackResult(np!), _stationCts?.Token ?? default); else if (!string.IsNullOrWhiteSpace(np) && !IsValidTrack(np) && AlbumCover != null) { _blockedOldTrack = CurrentTitle; CurrentTitle = SelectedStation?.Name ?? "Live-Stream"; AlbumCover = null; }
+            if (IsValidTrack(np) && np != CurrentTitle) ApplyTitle(new TrackResult(np!), _stationCts?.Token ?? default); 
             else if (++_metaTick % 3 == 1 && SelectedStation != null && _stationCts != null) _ = PollIcyAsync(SelectedStation.Url, _stationCts.Token);
             else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = SelectedStation?.Name ?? "Live-Stream";
         }
