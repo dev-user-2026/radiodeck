@@ -47,8 +47,8 @@ public class StreamInfoService
 
     public async Task<string?> FetchCurrentTrackAsync(string url, string? stationName, CancellationToken ct)
     {
-        int start = _sourceMap.TryGetValue(url, out int saved) ? saved : 1;
-        for (int rank = start; rank <= 4; rank++)
+        int start = 1; int saved = _sourceMap.TryGetValue(url, out int s) ? s : 2;
+        foreach (int rank in new[] { 1, saved, 2, 3, 4 }.Distinct())
         {
             if (ct.IsCancellationRequested) return null;
             string? res = rank switch
@@ -97,7 +97,7 @@ public class StreamInfoService
                         : key.Contains("antenne") ? "https://antenne.de" : null;
             if (api == null) return null;
             using var doc = JsonDocument.Parse(await _http.GetStringAsync(api, ct));
-            return FindTrackInJson(doc.RootElement);
+            return FindTrackInJson(doc.RootElement, stationName);
         }
         catch { return null; }
     }
@@ -125,13 +125,13 @@ public class StreamInfoService
             var api = $"https://radio-browser.info{Uri.EscapeDataString(url)}";
             using var doc = JsonDocument.Parse(await _http.GetStringAsync(api, ct));
             if (doc.RootElement.GetArrayLength() > 0 && doc.RootElement[0].TryGetProperty("lastcheckok", out _))
-                return FindTrackInJson(doc.RootElement[0]);
+                return FindTrackInJson(doc.RootElement[0], null);
         }
         catch { }
         return null;
     }
 
-    private static string? FindTrackInJson(JsonElement el)
+    private static string? FindTrackInJson(JsonElement el, string? stationName = null)
     {
         if (el.ValueKind == JsonValueKind.Object)
         {
@@ -141,7 +141,7 @@ public class StreamInfoService
                 if (p.Name.Equals("artist", StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind == JsonValueKind.String) artist = p.Value.GetString();
                 if (p.Name.Equals("title", StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind == JsonValueKind.String) title = p.Value.GetString();
             }
-            if (!string.IsNullOrWhiteSpace(artist) && !string.IsNullOrWhiteSpace(title)) return $"{artist.Trim()} - {title.Trim()}";
+            if (!string.IsNullOrWhiteSpace(artist) && !string.IsNullOrWhiteSpace(title)) { if (stationName == null || !el.ToString().Contains("channel", StringComparison.OrdinalIgnoreCase) || stationName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 3 && !w.Equals("oldie", StringComparison.OrdinalIgnoreCase) && !w.Equals("antenne", StringComparison.OrdinalIgnoreCase)).All(w => el.ToString().Contains(w, StringComparison.OrdinalIgnoreCase))) return $"{artist.Trim()} - {title.Trim()}"; }
             foreach (var p in el.EnumerateObject()) if (FindTrackInJson(p.Value) is { } sub) return sub;
         }
         else if (el.ValueKind == JsonValueKind.Array)
