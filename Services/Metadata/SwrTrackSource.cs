@@ -17,7 +17,7 @@ public class SwrTrackSource : ITrackSource
         if (!$"{stationName} {url}".Contains("swr3", StringComparison.OrdinalIgnoreCase)) return null;
         try
         {
-            var uri = new UriBuilder("https", "www.swr3.de") { Path = "playlisten/index.html" }.Uri;
+            var uri = new UriBuilder("https", "www.swr3.de") { Path = "playlisten/index.html", Query = "t=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds() }.Uri;
             var html = await _http.GetStringAsync(uri, ct);
             var txt = System.Net.WebUtility.HtmlDecode(Regex.Replace(Regex.Replace(html, "<[^>]+>", " "), @"\s+", " "));
             var m = Regex.Match(txt, @"(\d{2}\.\d{2}\.\d{4}\s+\d{2}:\d{2})\s+Titel\s+(.+?)\s+Interpret\s+(.+?)\s+(?:Credits|Komponiert)");
