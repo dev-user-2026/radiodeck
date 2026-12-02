@@ -3,11 +3,9 @@
     <Application.Styles><Fluent2Theme /></Application.Styles>
     <TrayIcon.Icons>
         <TrayIcons>
-            <TrayIcon Icon="/Assets/radiodeck.ico" ToolTipText="RadioDeck" Clicked="OnTrayClicked">
+            <TrayIcon Icon="/Assets/radiodeck.ico" ToolTipText="RadioDeck" IsVisible="False" Clicked="OnTrayClicked">
                 <TrayIcon.Menu>
                     <NativeMenu>
-                        <NativeMenuItem Header="Anzeigen" Click="OnShowClick"/>
-                        <NativeMenuItemSeparator/>
                         <NativeMenuItem Header="Beenden" Click="OnExitClick"/>
                     </NativeMenu>
                 </TrayIcon.Menu>

@@ -18,7 +18,7 @@ public partial class MainWindow : Window
         {
             e.Cancel = true;
             var res = await new CloseConfirmWindow().ShowDialog<CloseAction>(this);
-            if (res == CloseAction.Tray) Hide();
+            if (res == CloseAction.Tray) { App.SetTrayVisible(true); Hide(); }
             else if (res == CloseAction.Exit) { _forceClose = true; (DataContext as MainViewModel)?.Dispose(); Close(); }
         }
         base.OnClosing(e);
