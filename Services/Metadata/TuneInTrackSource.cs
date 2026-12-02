@@ -17,8 +17,8 @@ public class TuneInTrackSource : ITrackSource
         if (string.IsNullOrWhiteSpace(stationName)) return null;
         try
         {
-            var api = $"https://radiotime.com{Uri.EscapeDataString(stationName)}&render=json";
-            using var doc = JsonDocument.Parse(await _http.GetStringAsync(api, ct));
+            var apiUri = new UriBuilder("https", "://radiotime.com") { Path = "Search.ashx", Query = "query=" + Uri.EscapeDataString(stationName) + "&render=json" }.Uri;
+            using var doc = JsonDocument.Parse(await _http.GetStringAsync(apiUri, ct));
             if (doc.RootElement.TryGetProperty("body", out var body))
                 foreach (var item in body.EnumerateArray())
                     if (item.TryGetProperty("subtext", out var sub) && sub.GetString() is { } t && TrackValidator.IsRealSongTitle(t, stationName))

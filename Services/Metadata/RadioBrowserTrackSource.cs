@@ -16,8 +16,8 @@ public class RadioBrowserTrackSource : ITrackSource
     {
         try
         {
-            var api = $"https://radio-browser.info{Uri.EscapeDataString(url)}";
-            using var doc = JsonDocument.Parse(await _http.GetStringAsync(api, ct));
+            var apiUri = new UriBuilder("https", "de1.api.radio-browser.info") { Path = "json/stations/byurl", Query = "url=" + Uri.EscapeDataString(url) }.Uri;
+            using var doc = JsonDocument.Parse(await _http.GetStringAsync(apiUri, ct));
             if (doc.RootElement.GetArrayLength() > 0) return TrackValidator.ExtractFromJson(doc.RootElement[0], stationName);
         }
         catch { }

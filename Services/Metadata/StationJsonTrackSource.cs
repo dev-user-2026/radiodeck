@@ -21,26 +21,27 @@ public class StationJsonTrackSource : ITrackSource
         {
             if (!_homepageCache.TryGetValue(url, out var home))
             {
-                var rb = $"https://radio-browser.info{Uri.EscapeDataString(url)}";
-                using var rbDoc = JsonDocument.Parse(await _http.GetStringAsync(rb, ct));
+                var rbUri = new UriBuilder("https", "de1.api.radio-browser.info") { Path = "json/stations/byurl", Query = "url=" + Uri.EscapeDataString(url) }.Uri;
+                using var rbDoc = JsonDocument.Parse(await _http.GetStringAsync(rbUri, ct));
                 home = rbDoc.RootElement.GetArrayLength() > 0 && rbDoc.RootElement[0].TryGetProperty("homepage", out var hp) ? hp.GetString()?.TrimEnd('/') : null;
                 _homepageCache[url] = home;
             }
-            var roots = new List<string>();
-            if (!string.IsNullOrWhiteSpace(home) && Uri.TryCreate(home, UriKind.Absolute, out var hUri)) roots.Add($"{hUri.Scheme}://{hUri.Host}");
+            var hosts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(home) && Uri.TryCreate(home, UriKind.Absolute, out var hUri)) hosts.Add(hUri.Host);
             if (Uri.TryCreate(url, UriKind.Absolute, out var sUri) && sUri.Host.Split('.') is { Length: >= 2 } hp2)
             {
-                roots.Add($"https://www.{hp2[^2]}.{hp2[^1]}");
+                hosts.Add($"www.{hp2[^2]}.{hp2[^1]}");
                 foreach (var seg in sUri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries))
-                    if (seg.Length >= 3 && !seg.Contains('.')) roots.Add($"https://www.{seg.ToLowerInvariant()}.{hp2[^1]}");
+                    if (seg.Length >= 3 && !seg.Contains('.')) hosts.Add($"www.{seg.ToLowerInvariant()}.{hp2[^1]}");
             }
-            foreach (var rootUrl in roots.Distinct())
-                foreach (var path in new[] { "/api/metadata", "/api/nowplaying", "/api/onair", "/onair.json", "/ext/nowplaying.json", "/api/v1/nowplaying" })
+            foreach (var host in hosts.Distinct())
+                foreach (var path in new[] { "api/metadata", "api/nowplaying", "api/onair", "onair.json", "ext/nowplaying.json", "api/v1/nowplaying" })
                 {
                     if (ct.IsCancellationRequested) return null;
                     try
                     {
-                        using var doc = JsonDocument.Parse(await _http.GetStringAsync(rootUrl + path, ct));
+                        var apiUri = new UriBuilder("https", host) { Path = path }.Uri;
+                        using var doc = JsonDocument.Parse(await _http.GetStringAsync(apiUri, ct));
                         if (TrackValidator.ExtractFromJson(doc.RootElement, stationName) is { } res) return res;
                     }
                     catch { }
