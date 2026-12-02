@@ -48,6 +48,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         Core.Initialize();
         _player = new MediaPlayer(_libVlc);
+        _player.Playing += (_, _) => Dispatcher.UIThread.Post(() => { if (CurrentTitle.StartsWith("Verbinde")) CurrentTitle = SelectedStation?.Name ?? "Live-Stream"; });
         var cfg = _cfgService.Load();
         Stations = new ObservableCollection<Station>(cfg.Stations);
         LastPlayedUrl = cfg.LastPlayedUrl;
@@ -85,8 +86,15 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private void OnTick(object? sender, EventArgs e)
     {
-        if (IsPlaying && _player.Media?.Tracks.FirstOrDefault(x => x.TrackType == TrackType.Audio) is { Bitrate: > 0 } t)
-            StreamQuality = $"● {t.Codec} · {t.Bitrate / 1000} kbps";
+        if (IsPlaying && _player.Media is { } m)
+        {
+            var t = m.Tracks.FirstOrDefault(x => x.TrackType == TrackType.Audio);
+            if (t.Bitrate > 0) StreamQuality = $"● {t.Codec} · {t.Bitrate / 1000} kbps";
+            else if (_player.IsPlaying && StreamQuality.StartsWith("● Verbinde")) StreamQuality = "● Live";
+            var np = m.Meta(MetadataType.NowPlaying);
+            if (!string.IsNullOrWhiteSpace(np) && np != CurrentTitle) ApplyTitle(np);
+            else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = "Live-Stream";
+        }
         if (_sleepSec > 0 && --_sleepSec >= 0)
         {
             SleepTimerText = _sleepSec == 0 ? "Aus" : TimeSpan.FromSeconds(_sleepSec).ToString(@"mm\:ss"); OnPropertyChanged(nameof(SleepTip));
@@ -135,10 +143,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private void OnMetaChanged(object? sender, MediaMetaChangedEventArgs e)
     {
         if (e.MetadataType == MetadataType.NowPlaying && sender is Media m && m.Meta(MetadataType.NowPlaying) is { Length: > 0 } title && title != CurrentTitle)
-        {
-            bool ad = !title.Contains('-') || title.Contains("Werbung", StringComparison.OrdinalIgnoreCase);
-            Dispatcher.UIThread.Post(async () => { CurrentTitle = title; IsAdActive = ad; ApplyVol(); AlbumCover = ad ? null : await _cover.GetCoverAsync(title); });
-        }
+            Dispatcher.UIThread.Post(() => ApplyTitle(title));
+    }
+
+    private async void ApplyTitle(string title)
+    {
+        bool ad = !title.Contains('-') || title.Contains("Werbung", StringComparison.OrdinalIgnoreCase);
+        CurrentTitle = title; IsAdActive = ad; ApplyVol();
+        AlbumCover = ad ? null : await _cover.GetCoverAsync(title);
     }
 
     private void Save() { if (!_init) _cfgService.Save(new AppConfig { LastPlayedUrl = LastPlayedUrl, Volume = Volume, AutoAdDucking = AutoAdDucking, Theme = CurrentTheme, Stations = Stations.ToList() }); }

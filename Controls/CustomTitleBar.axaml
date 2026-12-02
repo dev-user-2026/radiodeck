@@ -9,10 +9,10 @@
             <StackPanel Grid.Column="2" Orientation="Horizontal">
                 <ContentPresenter Content="{Binding ExtraContent, ElementName=Root}"/>
                 <Button Click="OnMinimizeClick" IsVisible="{Binding ShowMinimize, ElementName=Root}" ToolTip.Tip="Minimieren" Width="36" Height="34" Background="Transparent" BorderThickness="0" CornerRadius="0">
-                    <PathIcon Data="M5,12 H19" Width="11" Height="11" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    <PathIcon Data="M5,11 H19 V13 H5 Z" Width="11" Height="11" Foreground="{DynamicResource TextPrimaryBrush}"/>
                 </Button>
                 <Button Click="OnCloseClick" ToolTip.Tip="Schließen" Width="36" Height="34" Background="Transparent" BorderThickness="0" CornerRadius="0">
-                    <PathIcon Data="M6,6 L18,18 M18,6 L6,18" Width="11" Height="11" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    <PathIcon Data="M6.4,5 L12,10.6 L17.6,5 L19,6.4 L13.4,12 L19,17.6 L17.6,19 L12,13.4 L6.4,19 L5,17.6 L10.6,12 L5,6.4 Z" Width="11" Height="11" Foreground="{DynamicResource TextPrimaryBrush}"/>
                 </Button>
             </StackPanel>
         </Grid>

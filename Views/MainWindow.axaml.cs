@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using RadioDeck.Models;
@@ -9,7 +10,7 @@ namespace RadioDeck.Views;
 public partial class MainWindow : Window
 {
     private bool _forceClose;
-    public MainWindow() => AvaloniaXamlLoader.Load(this);
+    public MainWindow() { AvaloniaXamlLoader.Load(this); AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel); }
 
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
@@ -38,5 +39,6 @@ public partial class MainWindow : Window
 
     private void OnMoveUpClick(object? sender, RoutedEventArgs e) { if (sender is Control { DataContext: Station st } && DataContext is MainViewModel vm) vm.MoveUpCommand.Execute(st); }
     private void OnMoveDownClick(object? sender, RoutedEventArgs e) { if (sender is Control { DataContext: Station st } && DataContext is MainViewModel vm) vm.MoveDownCommand.Execute(st); }
+    private void OnWheel(object? s, PointerWheelEventArgs e) { if (DataContext is MainViewModel vm) { if (e.Delta.Y > 0) vm.VolumeUpCommand.Execute(null); else if (e.Delta.Y < 0) vm.VolumeDownCommand.Execute(null); e.Handled = true; } }
     private void OnDeleteClick(object? sender, RoutedEventArgs e) { if (sender is Control { DataContext: Station st } && DataContext is MainViewModel vm) vm.DeleteStationCommand.Execute(st); }
 }
