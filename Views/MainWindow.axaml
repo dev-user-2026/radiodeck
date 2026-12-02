@@ -1,3 +1,71 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:RadioDeck.ViewModels" x:Class="RadioDeck.Views.MainWindow" x:DataType="vm:MainViewModel" Title="RadioDeck">
-    <TextBlock Text="{Binding CurrentTitle}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:RadioDeck.ViewModels" xmlns:controls="using:RadioDeck.Controls"
+        x:Class="RadioDeck.Views.MainWindow" x:DataType="vm:MainViewModel" Title="RadioDeck"
+        SizeToContent="Width" Height="460" CanResize="False"
+        WindowDecorations="None" TransparencyLevelHint="Transparent" Background="Transparent" WindowStartupLocation="CenterScreen">
+    <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+        <Grid RowDefinitions="Auto, *">
+            <controls:CustomTitleBar Grid.Row="0" Title="RadioDeck">
+                <controls:CustomTitleBar.ExtraContent>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="🎨" ToolTip.Tip="Theme wechseln (Hell/Dunkel/Farbe)" Command="{Binding CycleThemeCommand}" Width="34" Height="34" Background="Transparent" BorderThickness="0"/>
+                        <Button Content="◧" ToolTip.Tip="Mini-Player umschalten" Command="{Binding ToggleMiniModeCommand}" Width="34" Height="34" Background="Transparent" BorderThickness="0"/>
+                    </StackPanel>
+                </controls:CustomTitleBar.ExtraContent>
+            </controls:CustomTitleBar>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="14" Spacing="14">
+                <Border Width="245" Background="{DynamicResource CardBgBrush}" CornerRadius="8" Padding="14">
+                    <StackPanel Spacing="10" VerticalAlignment="Center">
+                        <Border Width="180" Height="180" CornerRadius="8" ClipToBounds="True" Background="#26262B">
+                            <Panel>
+                                <TextBlock Text="📻" FontSize="54" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.3"/>
+                                <Image Source="{Binding AlbumCover}" Stretch="UniformToFill"/>
+                            </Panel>
+                        </Border>
+                        <TextBlock Text="{Binding SelectedStation.Name, FallbackValue='Kein Sender'}" FontWeight="Bold" FontSize="15" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Text="{Binding CurrentTitle}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" Height="34"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+                            <TextBlock Text="{Binding StreamQuality}" FontSize="11" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                            <Button Content="{Binding AdDuckText}" Command="{Binding ToggleAdDuckingCommand}" FontSize="10" Padding="6,2"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+                            <Button Content="{Binding PlayStopText}" Command="{Binding TogglePlayStopCommand}" Width="115" Height="32" HorizontalContentAlignment="Center" Background="{DynamicResource AccentBrush}" Foreground="#111827" FontWeight="SemiBold"/>
+                            <Button Content="{Binding SleepTimerText, StringFormat='⏱ {0}'}" ToolTip.Tip="Sleep-Timer (15/30/60 Min)" Command="{Binding CycleSleepTimerCommand}" Height="32" Padding="8,0"/>
+                        </StackPanel>
+                        <Grid ColumnDefinitions="Auto, Auto, *, Auto, 36" VerticalAlignment="Center">
+                            <Button Grid.Column="0" Content="{Binding MuteIcon}" Command="{Binding ToggleMuteCommand}" Padding="5,3" Margin="0,0,4,0"/>
+                            <Button Grid.Column="1" Content="-" Command="{Binding VolumeDownCommand}" Width="24" Height="24" Padding="0" HorizontalContentAlignment="Center"/>
+                            <Slider Grid.Column="2" Minimum="0" Maximum="100" Value="{Binding Volume}" Margin="5,0" VerticalAlignment="Center"/>
+                            <Button Grid.Column="3" Content="+" Command="{Binding VolumeUpCommand}" Width="24" Height="24" Padding="0" HorizontalContentAlignment="Center"/>
+                            <TextBlock Grid.Column="4" Text="{Binding Volume, StringFormat='{}{0}%'}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Grid Width="265" RowDefinitions="Auto, *" IsVisible="{Binding !IsMiniMode}">
+                    <Grid Grid.Row="0" ColumnDefinitions="*, Auto" Margin="0,0,0,8">
+                        <TextBlock Grid.Column="0" Text="Sender" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <Button Grid.Column="1" Content="+ Neu" Click="OnAddClick" Padding="10,4" Background="{DynamicResource AccentBrush}" Foreground="#111827" FontWeight="SemiBold"/>
+                    </Grid>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Stations}" SelectedItem="{Binding SelectedStation}" CornerRadius="6">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid ColumnDefinitions="*, Auto" ToolTip.Tip="{Binding Url}" Background="Transparent">
+                                    <Grid.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Bearbeiten" Click="OnEditMenuClick"/>
+                                            <MenuItem Header="Nach oben" Click="OnMoveUpClick"/>
+                                            <MenuItem Header="Nach unten" Click="OnMoveDownClick"/>
+                                            <Separator/>
+                                            <MenuItem Header="Löschen" Click="OnDeleteClick"/>
+                                        </ContextMenu>
+                                    </Grid.ContextMenu>
+                                    <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    <Button Grid.Column="1" Content="🗑" Padding="6,3" Click="OnDeleteClick" Margin="6,0,0,0"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </Border>
 </Window>
