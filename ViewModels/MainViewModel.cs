@@ -95,7 +95,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             else if (_player.IsPlaying && StreamQuality.StartsWith("● Verbinde")) StreamQuality = "● Live";
             var np = m.Meta(MetadataType.NowPlaying) ?? m.Meta(MetadataType.Description);
             if (IsValidTrack(np) && np != CurrentTitle) ApplyTitle(np!);
-            else if (++_metaTick % 8 == 1 && SelectedStation != null) _ = PollIcyAsync(SelectedStation.Url);
+            else if (++_metaTick % 4 == 1 && SelectedStation != null) _ = PollIcyAsync(SelectedStation.Url);
             else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = SelectedStation?.Name ?? "Live-Stream";
         }
         if (_sleepSec > 0 && --_sleepSec >= 0)
@@ -156,7 +156,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (s.Length <= 4 || s.Equals("mp3", StringComparison.OrdinalIgnoreCase) || s.Equals("aac", StringComparison.OrdinalIgnoreCase) || s.Equals("stream", StringComparison.OrdinalIgnoreCase)) return false;
         if (s.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".aac", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)) return false;
         if (s.Contains("Das Beste", StringComparison.OrdinalIgnoreCase) || s.Contains("Werbung", StringComparison.OrdinalIgnoreCase) || s.Contains("Nachrichten", StringComparison.OrdinalIgnoreCase)) return false;
-        if (SelectedStation != null && (s.Equals(SelectedStation.Name, StringComparison.OrdinalIgnoreCase) || SelectedStation.Name.Contains(s, StringComparison.OrdinalIgnoreCase) || (s.Contains(SelectedStation.Name, StringComparison.OrdinalIgnoreCase) && !s.Contains('-')))) return false;
+        if (SelectedStation != null && (s.Equals(SelectedStation.Name, StringComparison.OrdinalIgnoreCase) || SelectedStation.Name.Contains(s, StringComparison.OrdinalIgnoreCase) || s.Contains(SelectedStation.Name, StringComparison.OrdinalIgnoreCase))) return false;
         return true;
     }
 
@@ -165,7 +165,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private async void ApplyTitle(string title)
     {
         var clean = System.Text.RegularExpressions.Regex.Replace(title, @"\s+", " ").Trim();
-        if (string.IsNullOrWhiteSpace(clean) || clean == CurrentTitle) return;
+        if (string.IsNullOrWhiteSpace(clean) || clean == CurrentTitle || !IsValidTrack(clean)) return;
         var st = SelectedStation;
         CurrentTitle = clean; IsAdActive = false; ApplyVol();
         var bmp = await _cover.GetCoverAsync(clean);
