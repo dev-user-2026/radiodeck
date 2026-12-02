@@ -1,9 +1,142 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Linq;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LibVLCSharp.Shared;
+using RadioDeck.Models;
+using RadioDeck.Services;
 
 namespace RadioDeck.ViewModels;
 
-public partial class MainViewModel : ViewModelBase
+public partial class MainViewModel : ViewModelBase, IDisposable
 {
-    [ObservableProperty]
-    public partial string Greeting { get; set; } = "Welcome to Avalonia!";
+    private readonly LibVLC _libVlc = new();
+    private readonly MediaPlayer _player;
+    private readonly CoverService _cover = new();
+    private readonly ConfigService _cfgService = new();
+    private readonly DispatcherTimer _timer;
+    private bool _init = true;
+    private int _sleepSec;
+
+    [ObservableProperty] public partial ObservableCollection<Station> Stations { get; set; } = new();
+    [ObservableProperty] public partial Station? SelectedStation { get; set; }
+    [ObservableProperty] public partial string CurrentTitle { get; set; } = "Bereit";
+    [ObservableProperty] public partial Bitmap? AlbumCover { get; set; }
+    [ObservableProperty] public partial string? LastPlayedUrl { get; set; }
+    [ObservableProperty] public partial bool IsPlaying { get; set; }
+    [ObservableProperty] public partial int Volume { get; set; } = 80;
+    [ObservableProperty] public partial bool IsMuted { get; set; }
+    [ObservableProperty] public partial bool IsMiniMode { get; set; }
+    [ObservableProperty] public partial AppColorTheme CurrentTheme { get; set; } = AppColorTheme.AmberDark;
+    [ObservableProperty] public partial bool AutoAdDucking { get; set; } = true;
+    [ObservableProperty] public partial bool IsAdActive { get; set; }
+    [ObservableProperty] public partial string StreamQuality { get; set; } = "● Bereit";
+    [ObservableProperty] public partial string SleepTimerText { get; set; } = "Aus";
+
+    public string PlayStopText => IsPlaying ? "⏹ Stop" : "▶ Play";
+    public string MuteIcon => IsMuted || Volume == 0 ? "🔇" : "🔊";
+    public string AdDuckText => AutoAdDucking ? (IsAdActive ? "🔇 Werbung (Leise)" : "🛡 Auto-Leise: AN") : "🛡 Auto-Leise: AUS";
+
+    public MainViewModel()
+    {
+        Core.Initialize();
+        _player = new MediaPlayer(_libVlc);
+        var cfg = _cfgService.Load();
+        Stations = new ObservableCollection<Station>(cfg.Stations);
+        LastPlayedUrl = cfg.LastPlayedUrl;
+        Volume = Math.Clamp(cfg.Volume, 0, 100);
+        AutoAdDucking = cfg.AutoAdDucking;
+        CurrentTheme = cfg.Theme;
+        ThemeService.ApplyTheme(CurrentTheme);
+        _player.Volume = Volume;
+        _init = false;
+
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _timer.Tick += OnTick;
+        _timer.Start();
+
+        if (!string.IsNullOrEmpty(LastPlayedUrl) && Stations.FirstOrDefault(s => s.Url == LastPlayedUrl) is { } last) { SelectedStation = last; Play(); }
+    }
+
+    partial void OnSelectedStationChanged(Station? value) { if (value != null && !_init) Play(); }
+    partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(PlayStopText));
+    partial void OnIsMutedChanged(bool value) { _player.Mute = value; OnPropertyChanged(nameof(MuteIcon)); }
+    partial void OnCurrentThemeChanged(AppColorTheme value) { ThemeService.ApplyTheme(value); Save(); }
+    partial void OnAutoAdDuckingChanged(bool value) { ApplyVol(); OnPropertyChanged(nameof(AdDuckText)); Save(); }
+    partial void OnIsAdActiveChanged(bool value) => OnPropertyChanged(nameof(AdDuckText));
+
+    partial void OnVolumeChanged(int value)
+    {
+        int c = Math.Clamp(value, 0, 100);
+        if (c != value) { Volume = c; return; }
+        ApplyVol();
+        if (c > 0 && IsMuted) IsMuted = false;
+        OnPropertyChanged(nameof(MuteIcon)); Save();
+    }
+
+    private void ApplyVol() => _player.Volume = (AutoAdDucking && IsAdActive) ? Math.Min(Volume, 15) : Volume;
+
+    private void OnTick(object? sender, EventArgs e)
+    {
+        if (IsPlaying && _player.Media?.Tracks.FirstOrDefault(x => x.TrackType == TrackType.Audio) is { Bitrate: > 0 } t)
+            StreamQuality = $"● {t.Codec} · {t.Bitrate / 1000} kbps";
+        if (_sleepSec > 0 && --_sleepSec >= 0)
+        {
+            SleepTimerText = _sleepSec == 0 ? "Aus" : TimeSpan.FromSeconds(_sleepSec).ToString(@"mm\:ss");
+            if (_sleepSec <= 10 && _sleepSec > 0) _player.Volume = (int)(Volume * (_sleepSec / 10.0));
+            if (_sleepSec == 0) Stop();
+        }
+    }
+
+    [RelayCommand] private void TogglePlayStop() { if (IsPlaying) Stop(); else Play(); }
+    [RelayCommand] private void ToggleMute() => IsMuted = !IsMuted;
+    [RelayCommand] private void VolumeUp() => Volume = Math.Min(100, Volume + 5);
+    [RelayCommand] private void VolumeDown() => Volume = Math.Max(0, Volume - 5);
+    [RelayCommand] private void ToggleMiniMode() => IsMiniMode = !IsMiniMode;
+    [RelayCommand] private void ToggleAdDucking() => AutoAdDucking = !AutoAdDucking;
+    [RelayCommand] private void CycleSleepTimer() { int m = _sleepSec switch { 0 => 15, <= 900 => 30, <= 1800 => 60, _ => 0 }; _sleepSec = m * 60; SleepTimerText = m == 0 ? "Aus" : $"{m}:00"; ApplyVol(); }
+    [RelayCommand] private void CycleTheme() { var all = Enum.GetValues<AppColorTheme>(); CurrentTheme = all[(Array.IndexOf(all, CurrentTheme) + 1) % all.Length]; }
+
+    public void AddOrUpdateStation(Station? old, Station updated)
+    {
+        if (old != null) { int i = Stations.IndexOf(old); if (i >= 0) Stations[i] = updated; if (SelectedStation == old) SelectedStation = updated; }
+        else Stations.Add(updated);
+        Save();
+    }
+
+    [RelayCommand] private void DeleteStation(Station? s) { if (s == null) return; if (SelectedStation == s) Stop(); Stations.Remove(s); if (LastPlayedUrl == s.Url) LastPlayedUrl = null; Save(); }
+    [RelayCommand] private void MoveUp(Station? s) { if (s != null && Stations.IndexOf(s) is > 0 and int i) { Stations.Move(i, i - 1); Save(); } }
+    [RelayCommand] private void MoveDown(Station? s) { if (s != null && Stations.IndexOf(s) is >= 0 and int i && i < Stations.Count - 1) { Stations.Move(i, i + 1); Save(); } }
+
+    private void Play()
+    {
+        if (SelectedStation == null) return;
+        Stop(); IsAdActive = false; IsPlaying = true;
+        CurrentTitle = $"Verbinde mit {SelectedStation.Name}..."; StreamQuality = "● Verbinde..."; AlbumCover = null;
+        LastPlayedUrl = SelectedStation.Url; Save();
+        var media = new Media(_libVlc, new Uri(SelectedStation.Url));
+        media.MetaChanged += OnMetaChanged;
+        ApplyVol(); _player.Mute = IsMuted; _player.Play(media);
+    }
+
+    private void Stop()
+    {
+        if (_player.Media != null) { _player.Media.MetaChanged -= OnMetaChanged; _player.Stop(); }
+        IsPlaying = false; IsAdActive = false; StreamQuality = "● Gestoppt"; CurrentTitle = "Gestoppt"; AlbumCover = null;
+    }
+
+    private void OnMetaChanged(object? sender, MediaMetaChangedEventArgs e)
+    {
+        if (e.MetadataType == MetadataType.NowPlaying && sender is Media m && m.Meta(MetadataType.NowPlaying) is { Length: > 0 } title && title != CurrentTitle)
+        {
+            bool ad = !title.Contains('-') || title.Contains("Werbung", StringComparison.OrdinalIgnoreCase);
+            Dispatcher.UIThread.Post(async () => { CurrentTitle = title; IsAdActive = ad; ApplyVol(); AlbumCover = ad ? null : await _cover.GetCoverAsync(title); });
+        }
+    }
+
+    private void Save() { if (!_init) _cfgService.Save(new AppConfig { LastPlayedUrl = LastPlayedUrl, Volume = Volume, AutoAdDucking = AutoAdDucking, Theme = CurrentTheme, Stations = Stations.ToList() }); }
+    public void Dispose() { _timer.Stop(); _player.Dispose(); _libVlc.Dispose(); }
 }
