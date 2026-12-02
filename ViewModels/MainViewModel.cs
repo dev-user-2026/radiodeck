@@ -94,7 +94,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (IsPlaying && _player.Media is { } m)
         {
             var t = m.Tracks.FirstOrDefault(x => x.TrackType == TrackType.Audio);
-            if (t.Bitrate > 0) StreamQuality = $"\u25CF {t.Codec} \u00B7 {t.Bitrate / 1000} kbps";
+            if (t.Bitrate > 0) StreamQuality = $"\u25CF {(System.Text.Encoding.ASCII.GetString(BitConverter.GetBytes(t.Codec)).Trim().ToUpperInvariant() is var fc && (fc.Contains("MP4") || fc.Contains("AAC")) ? "AAC" : fc)} \u00B7 {t.Bitrate / 1000} kbps";
             else if (_player.IsPlaying && StreamQuality.StartsWith("\u25CF Verbinde")) StreamQuality = "\u25CF Live";
             var np = m.Meta(MetadataType.NowPlaying) ?? m.Meta(MetadataType.Description);
             if (IsValidTrack(np) && np != CurrentTitle) ApplyTitle(np!, _stationCts?.Token ?? default); else if (!string.IsNullOrWhiteSpace(np) && !IsValidTrack(np) && AlbumCover != null) { _blockedOldTrack = CurrentTitle; CurrentTitle = SelectedStation?.Name ?? "Live-Stream"; AlbumCover = null; }
