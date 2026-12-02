@@ -26,17 +26,22 @@ public class IcyTrackSource : ITrackSource
             if (!int.TryParse(hVal, out int metaInt) || metaInt <= 0) return null;
             await using var stream = await resp.Content.ReadAsStreamAsync(ct);
             var skip = new byte[Math.Min(metaInt, 8192)];
-            for (int rem = metaInt; rem > 0;) { int r = await stream.ReadAsync(skip.AsMemory(0, Math.Min(rem, skip.Length)), ct); if (r <= 0) return null; rem -= r; }
-            int lenByte = stream.ReadByte();
-            if (lenByte <= 0) return null;
-            var metaBuf = new byte[lenByte * 16];
-            for (int off = 0; off < metaBuf.Length;) { int r = await stream.ReadAsync(metaBuf.AsMemory(off, metaBuf.Length - off), ct); if (r <= 0) break; off += r; }
-            var text = Encoding.UTF8.GetString(metaBuf);
-            if (text.Contains('\uFFFD')) text = Encoding.Latin1.GetString(metaBuf);
-            var m = Regex.Match(text, "StreamTitle='(.*?)';");
-            var st = m.Success ? m.Groups[1].Value.Trim() : null;
-            return TrackValidator.IsRealSongTitle(st, stationName) ? new TrackResult(st!) : null;
+            for (int block = 0; block < 4; block++)
+            {
+                for (int rem = metaInt; rem > 0;) { int r = await stream.ReadAsync(skip.AsMemory(0, Math.Min(rem, skip.Length)), ct); if (r <= 0) return null; rem -= r; }
+                int lenByte = stream.ReadByte();
+                if (lenByte < 0) return null;
+                if (lenByte == 0) continue;
+                var metaBuf = new byte[lenByte * 16];
+                for (int off = 0; off < metaBuf.Length;) { int r = await stream.ReadAsync(metaBuf.AsMemory(off, metaBuf.Length - off), ct); if (r <= 0) break; off += r; }
+                var text = Encoding.UTF8.GetString(metaBuf);
+                if (text.Contains('\uFFFD')) text = Encoding.Latin1.GetString(metaBuf);
+                var m = Regex.Match(text, "StreamTitle='(.*?)';");
+                var st = m.Success ? m.Groups[1].Value.Trim() : null;
+                if (TrackValidator.IsRealSongTitle(st, stationName)) return new TrackResult(st!);
+            }
         }
-        catch { return null; }
+        catch { }
+        return null;
     }
 }
