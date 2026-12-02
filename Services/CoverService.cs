@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Net.Http;
 using System.Text;
@@ -32,7 +32,7 @@ public class CoverService
             var results = doc.RootElement.GetProperty("results");
             if (results.GetArrayLength() > 0 && results[0].TryGetProperty("artworkUrl100", out var art))
             {
-                var url = art.GetString()?.Replace("100x100bb", "600x600bb");
+                var url = art.GetString()?.Replace("100x100bb", "300x300bb");
                 if (!string.IsNullOrEmpty(url)) { using var ms = new MemoryStream(await _http.GetByteArrayAsync(url)); return new Bitmap(ms); }
             }
         }

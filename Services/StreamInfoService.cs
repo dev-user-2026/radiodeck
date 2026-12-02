@@ -16,6 +16,7 @@ public class StreamInfoService
     private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = true });
     private readonly string _cachePath = Path.Combine(AppContext.BaseDirectory, "station_sources.json");
     private readonly Dictionary<string, int> _sourceMap;
+    private readonly HashSet<string> _noIcy = new();
 
     public StreamInfoService()
     {
@@ -48,7 +49,7 @@ public class StreamInfoService
     public async Task<string?> FetchCurrentTrackAsync(string url, string? stationName, CancellationToken ct)
     {
         int start = 1; int saved = _sourceMap.TryGetValue(url, out int s) ? s : 2;
-        foreach (int rank in new[] { 1, saved, 2, 3, 4 }.Distinct())
+        foreach (int rank in (_noIcy.Contains(url) ? new[] { saved, 2, 3, 4 }.Where(x => x > 1) : new[] { 1, saved, 2, 3, 4 }).Distinct())
         {
             if (ct.IsCancellationRequested) return null;
             string? res = rank switch
@@ -58,7 +59,7 @@ public class StreamInfoService
                 3 => await TryTuneInJsonAsync(stationName, ct),
                 _ => await TryRadioBrowserJsonAsync(url, ct)
             };
-            if (!string.IsNullOrWhiteSpace(res)) { SaveSource(url, rank); return res; }
+            if (!string.IsNullOrWhiteSpace(res)) { SaveSource(url, rank); return res; } if (rank == 1) _noIcy.Add(url);
         }
         return null;
     }

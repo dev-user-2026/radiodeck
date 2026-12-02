@@ -35,6 +35,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] public partial int Volume { get; set; } = 80;
     [ObservableProperty] public partial bool IsMuted { get; set; }
     [ObservableProperty] public partial bool IsMiniMode { get; set; }
+    partial void OnCurrentTitleChanged(string value) { if (!IsValidTrack(value)) AlbumCover = null; }
     partial void OnIsMiniModeChanged(bool value) => OnPropertyChanged(nameof(MiniModeTip));
     [ObservableProperty] public partial AppColorTheme CurrentTheme { get; set; } = AppColorTheme.AmberDark;
     [ObservableProperty] public partial bool AutoAdDucking { get; set; } = true;
@@ -46,8 +47,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public string MuteTip => IsMuted ? "Ton einschalten" : "Stummschalten";
     public string MiniModeTip => IsMiniMode ? "Senderliste einblenden" : "In Mini-Player wechseln";
     public string ThemeTip => $"Theme: {CurrentTheme} (Klick zum Wechseln)";
-    public string AdDuckTip => !AutoAdDucking ? "Auto-Werbe-Leise: Aus" : (IsAdActive ? "Werbung erkannt (LautstÃ¤rke reduziert)" : "Auto-Werbe-Leise: Aktiv");
-    public string SleepTip => _sleepSec == 0 ? "Sleep-Timer: Aus (Klick fÃ¼r 15 Min.)" : $"Sleep-Timer aktiv: {SleepTimerText} verbleibend";
+    public string AdDuckTip => !AutoAdDucking ? "Auto-Werbe-Leise: Aus" : (IsAdActive ? "Werbung erkannt (Lautstärke reduziert)" : "Auto-Werbe-Leise: Aktiv");
+    public string SleepTip => _sleepSec == 0 ? "Sleep-Timer: Aus (Klick für 15 Min.)" : $"Sleep-Timer aktiv: {SleepTimerText} verbleibend";
 
     public MainViewModel()
     {
