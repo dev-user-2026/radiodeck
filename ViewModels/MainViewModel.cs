@@ -98,7 +98,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             var t = m.Tracks.FirstOrDefault(x => x.TrackType == TrackType.Audio);
             if (t.Bitrate > 0) StreamQuality = $"{(System.Text.Encoding.ASCII.GetString(BitConverter.GetBytes(t.Codec)).Trim().ToUpperInvariant() is var fc && (fc.Contains("MP4") || fc.Contains("AAC")) ? "AAC" : fc)} \u00B7 {t.Bitrate / 1000} kbps";
             else if (_player.IsPlaying && StreamQuality.StartsWith("\u25CF Verbinde")) StreamQuality = "Live";
-            var np = m.Meta(MetadataType.NowPlaying);
+            var np = m.Meta(MetadataType.NowPlaying) ?? m.Meta(MetadataType.Title);
             if (IsValidTrack(np) && np != CurrentTitle) ApplyTitle(new TrackResult(np!), _stationCts?.Token ?? default); else if (!string.IsNullOrWhiteSpace(np) && !IsValidTrack(np) && AlbumCover != null) { _blockedOldTrack = CurrentTitle; CurrentTitle = SelectedStation?.Name ?? "Live-Stream"; AlbumCover = null; }
             else if (++_metaTick % 4 == 1 && SelectedStation != null && _stationCts != null) _ = PollIcyAsync(SelectedStation.Url, _stationCts.Token);
             else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = SelectedStation?.Name ?? "Live-Stream";
@@ -151,7 +151,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private void OnMetaChanged(object? sender, MediaMetaChangedEventArgs e)
     {
-        if (e.MetadataType == MetadataType.NowPlaying && sender is Media m && m.Meta(MetadataType.NowPlaying) is { Length: > 0 } title && IsValidTrack(title) && title != CurrentTitle)
+        if ((e.MetadataType == MetadataType.NowPlaying || e.MetadataType == MetadataType.Title) && sender is Media m && (m.Meta(MetadataType.NowPlaying) ?? m.Meta(MetadataType.Title)) is { Length: > 0 } title && IsValidTrack(title) && title != CurrentTitle)
         {
             var ct = _stationCts?.Token ?? default;
             Dispatcher.UIThread.Post(() => ApplyTitle(new TrackResult(title), ct));

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -10,18 +11,29 @@ namespace RadioDeck.Services.Metadata;
 
 public class IcyTrackSource : ITrackSource
 {
-    private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = true });
+    private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false });
     public int Rank => 1;
 
     public async Task<TrackResult?> FetchAsync(string url, string? stationName, CancellationToken ct)
     {
         if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)) return null;
+        HttpResponseMessage? resp = null;
         try
         {
-            var req = new HttpRequestMessage(HttpMethod.Get, uri);
-            req.Headers.TryAddWithoutValidation("Icy-MetaData", "1");
-            req.Headers.TryAddWithoutValidation("User-Agent", "VLC/3.0.20 LibVLC/3.0.20");
-            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+            for (int hop = 0; hop < 4; hop++)
+            {
+                var req = new HttpRequestMessage(HttpMethod.Get, uri);
+                req.Headers.TryAddWithoutValidation("Icy-MetaData", "1");
+                req.Headers.TryAddWithoutValidation("User-Agent", "VLC/3.0.20 LibVLC/3.0.20");
+                resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+                if ((int)resp.StatusCode is >= 300 and < 400 && resp.Headers.Location is { } loc)
+                {
+                    uri = loc.IsAbsoluteUri ? loc : new Uri(uri, loc);
+                    resp.Dispose(); resp = null; continue;
+                }
+                break;
+            }
+            if (resp == null) return null;
             var hVal = resp.Headers.FirstOrDefault(h => h.Key.Equals("icy-metaint", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault();
             if (!int.TryParse(hVal, out int metaInt) || metaInt <= 0) return null;
             await using var stream = await resp.Content.ReadAsStreamAsync(ct);
@@ -42,6 +54,7 @@ public class IcyTrackSource : ITrackSource
             }
         }
         catch { }
+        finally { resp?.Dispose(); }
         return null;
     }
 }
