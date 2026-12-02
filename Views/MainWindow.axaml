@@ -60,7 +60,7 @@
                         </Grid>
                     </StackPanel>
                 </Border>
-                <Grid Width="265" RowDefinitions="Auto, *" IsVisible="{Binding !IsMiniMode}">
+                <Grid Width="355" RowDefinitions="Auto, *" IsVisible="{Binding !IsMiniMode}">
                     <Grid Grid.Row="0" ColumnDefinitions="*, Auto" Margin="0,0,0,8">
                         <TextBlock Grid.Column="0" Text="Sender" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
                         <Button Grid.Column="1" ToolTip.Tip="Neuen Sender hinzufügen" Click="OnAddClick" Width="30" Height="30" CornerRadius="15" Padding="0" Background="{DynamicResource AccentBrush}">
