@@ -62,7 +62,7 @@ public class IcyTrackSource : ITrackSource
                         await stream.ReadExactlyAsync(mb, ct);
                         var raw = Encoding.UTF8.GetString(mb).TrimEnd('\0');
                         if (raw.Contains("AdCreativeId=", StringComparison.OrdinalIgnoreCase)) continue;
-                        var m = Regex.Match(raw, "StreamTitle='(.*?)';");
+                        var m = Regex.Match(raw, "StreamTitle='(.*?)'(?:;|$)");
                         if (!m.Success) continue;
                         var title = m.Groups[1].Value.Trim();
                         if (title.StartsWith("***") && !title.Contains("Einfach gute Musik", StringComparison.OrdinalIgnoreCase))

@@ -62,7 +62,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         Volume = Math.Clamp(cfg.Volume, 0, 100);
         AutoAdDucking = cfg.AutoAdDucking;
         CurrentTheme = cfg.Theme;
-        ThemeService.ApplyTheme(CurrentTheme);
+        ThemeService.ApplyTheme(CurrentTheme); _streamInfo.TrackChanged += t => Dispatcher.UIThread.Post(() => { if (_stationCts != null && IsPlaying) OnTrackEvent(t, _stationCts.Token); });
         _player.Volume = Volume;
         _init = false;
 
@@ -139,7 +139,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         LastPlayedUrl = SelectedStation.Url; Save();
         var media = new Media(_libVlc, new Uri(SelectedStation.Url));
         media.MetaChanged += OnMetaChanged; _ = media.Parse(MediaParseOptions.ParseNetwork);
-        ApplyVol(); _player.Mute = IsMuted; _player.Play(media); _ = PollIcyAsync(SelectedStation.Url, ct);
+        ApplyVol(); _player.Mute = IsMuted; _player.Play(media); _ = _streamInfo.RunMetadataListenerAsync(SelectedStation.Url, SelectedStation.Name, ct);
     }
 
     private void Stop()
@@ -177,9 +177,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         var title = track.Title;
         var clean = System.Text.RegularExpressions.Regex.Replace(title, @"\s+", " ").Trim();
         if (ct.IsCancellationRequested || string.IsNullOrWhiteSpace(clean) || clean == CurrentTitle || !IsValidTrack(clean)) return;
-        _blockedOldTrack = null; CurrentTitle = clean; AlbumCover = null; IsAdActive = false; ApplyVol();
+        if (clean == _prevTrack && DateTime.UtcNow < _prevTrackUntil) return; if (IsValidTrack(CurrentTitle)) { _prevTrack = CurrentTitle; _prevTrackUntil = DateTime.UtcNow.AddSeconds(25); } _blockedOldTrack = null; CurrentTitle = clean; IsAdActive = false; ApplyVol();
         var sp = clean.Split(new[] { " - ", " / ", "-" }, 2, StringSplitOptions.TrimEntries); var bmp = await _cover.GetCoverAsync(sp.Length == 2 ? sp[0] : "", sp.Length == 2 ? sp[1] : clean, ct);
-        if (!ct.IsCancellationRequested && bmp != null && IsPlaying) AlbumCover = bmp;
+        if (!ct.IsCancellationRequested && IsPlaying && CurrentTitle == clean) AlbumCover = bmp;
     }
 
     private void Save() { if (!_init) _cfgService.Save(new AppConfig { LastPlayedUrl = LastPlayedUrl, Volume = Volume, AutoAdDucking = AutoAdDucking, Theme = CurrentTheme, Stations = Stations.ToList() }); }
