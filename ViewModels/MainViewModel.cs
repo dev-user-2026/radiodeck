@@ -93,11 +93,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             var t = m.Tracks.FirstOrDefault(x => x.TrackType == TrackType.Audio);
             if (t.Bitrate > 0) StreamQuality = $"● {t.Codec} · {t.Bitrate / 1000} kbps";
             else if (_player.IsPlaying && StreamQuality.StartsWith("● Verbinde")) StreamQuality = "● Live";
-            var np = m.Meta(MetadataType.NowPlaying) ?? m.Meta(MetadataType.Description) ?? m.Meta(MetadataType.Title);
-            bool valid = !string.IsNullOrWhiteSpace(np) && !np.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && !np.EndsWith(".aac", StringComparison.OrdinalIgnoreCase) && !np.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase) && !np.Equals(SelectedStation?.Name, StringComparison.OrdinalIgnoreCase);
-            if (valid && np != CurrentTitle) ApplyTitle(np!);
-            else if (++_metaTick % 6 == 1 && SelectedStation != null) _ = PollIcyAsync(SelectedStation.Url);
-            else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = "Live-Stream";
+            var np = m.Meta(MetadataType.NowPlaying) ?? m.Meta(MetadataType.Description);
+            if (IsValidTrack(np) && np != CurrentTitle) ApplyTitle(np!);
+            else if (++_metaTick % 8 == 1 && SelectedStation != null) _ = PollIcyAsync(SelectedStation.Url);
+            else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = SelectedStation?.Name ?? "Live-Stream";
         }
         if (_sleepSec > 0 && --_sleepSec >= 0)
         {
@@ -150,7 +149,17 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             Dispatcher.UIThread.Post(() => ApplyTitle(title));
     }
 
-    private async System.Threading.Tasks.Task PollIcyAsync(string url) { if (await _streamInfo.FetchCurrentTrackAsync(url) is { Length: > 0 } t && t != CurrentTitle && IsPlaying) ApplyTitle(t); }
+        private bool IsValidTrack(string? t)
+    {
+        if (string.IsNullOrWhiteSpace(t)) return false;
+        var s = t.Trim();
+        if (s.Length <= 4 || s.Equals("mp3", StringComparison.OrdinalIgnoreCase) || s.Equals("aac", StringComparison.OrdinalIgnoreCase) || s.Equals("stream", StringComparison.OrdinalIgnoreCase)) return false;
+        if (s.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".aac", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)) return false;
+        if (SelectedStation != null && (s.Equals(SelectedStation.Name, StringComparison.OrdinalIgnoreCase) || SelectedStation.Name.Contains(s, StringComparison.OrdinalIgnoreCase))) return false;
+        return true;
+    }
+
+    private async System.Threading.Tasks.Task PollIcyAsync(string url) { if (await _streamInfo.FetchCurrentTrackAsync(url) is { } t && IsValidTrack(t) && t != CurrentTitle && IsPlaying) ApplyTitle(t); }
 
     private async void ApplyTitle(string title)
     {
