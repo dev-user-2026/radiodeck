@@ -16,6 +16,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private readonly LibVLC _libVlc = new();
     private readonly MediaPlayer _player;
     private readonly CoverService _cover = new();
+    private readonly StreamInfoService _streamInfo = new();
+    private int _metaTick;
     private readonly ConfigService _cfgService = new();
     private readonly DispatcherTimer _timer;
     private bool _init = true;
@@ -91,8 +93,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             var t = m.Tracks.FirstOrDefault(x => x.TrackType == TrackType.Audio);
             if (t.Bitrate > 0) StreamQuality = $"● {t.Codec} · {t.Bitrate / 1000} kbps";
             else if (_player.IsPlaying && StreamQuality.StartsWith("● Verbinde")) StreamQuality = "● Live";
-            var np = m.Meta(MetadataType.NowPlaying);
-            if (!string.IsNullOrWhiteSpace(np) && np != CurrentTitle) ApplyTitle(np);
+            var np = m.Meta(MetadataType.NowPlaying) ?? m.Meta(MetadataType.Title);
+            if (!string.IsNullOrWhiteSpace(np) && np != SelectedStation?.Name && np != CurrentTitle) ApplyTitle(np);
+            else if (++_metaTick % 8 == 1 && SelectedStation != null) _ = PollIcyAsync(SelectedStation.Url);
             else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = "Live-Stream";
         }
         if (_sleepSec > 0 && --_sleepSec >= 0)
@@ -126,7 +129,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private void Play()
     {
         if (SelectedStation == null) return;
-        Stop(); IsAdActive = false; IsPlaying = true;
+        Stop(); _metaTick = 0; IsAdActive = false; IsPlaying = true;
         CurrentTitle = $"Verbinde mit {SelectedStation.Name}..."; StreamQuality = "● Verbinde..."; AlbumCover = null;
         LastPlayedUrl = SelectedStation.Url; Save();
         var media = new Media(_libVlc, new Uri(SelectedStation.Url));
@@ -145,6 +148,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (e.MetadataType == MetadataType.NowPlaying && sender is Media m && m.Meta(MetadataType.NowPlaying) is { Length: > 0 } title && title != CurrentTitle)
             Dispatcher.UIThread.Post(() => ApplyTitle(title));
     }
+
+    private async System.Threading.Tasks.Task PollIcyAsync(string url) { if (await _streamInfo.FetchCurrentTrackAsync(url) is { Length: > 0 } t && t != CurrentTitle && IsPlaying) ApplyTitle(t); }
 
     private async void ApplyTitle(string title)
     {
