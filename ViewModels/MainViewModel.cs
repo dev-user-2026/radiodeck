@@ -19,6 +19,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private readonly CoverService _cover = new();
     private readonly StreamInfoService _streamInfo = new();
     private CancellationTokenSource? _stationCts;
+    private string? _blockedOldTrack;
     private int _metaTick;
     private readonly ConfigService _cfgService = new();
     private readonly DispatcherTimer _timer;
@@ -38,7 +39,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] public partial AppColorTheme CurrentTheme { get; set; } = AppColorTheme.AmberDark;
     [ObservableProperty] public partial bool AutoAdDucking { get; set; } = true;
     [ObservableProperty] public partial bool IsAdActive { get; set; }
-    [ObservableProperty] public partial string StreamQuality { get; set; } = "â— Bereit";
+    [ObservableProperty] public partial string StreamQuality { get; set; } = "\u25CF Bereit";
     [ObservableProperty] public partial string SleepTimerText { get; set; } = "Aus";
 
     public string PlayStopTip => IsPlaying ? "Wiedergabe stoppen" : "Wiedergabe starten";
@@ -93,10 +94,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (IsPlaying && _player.Media is { } m)
         {
             var t = m.Tracks.FirstOrDefault(x => x.TrackType == TrackType.Audio);
-            if (t.Bitrate > 0) StreamQuality = $"â— {t.Codec} Â· {t.Bitrate / 1000} kbps";
-            else if (_player.IsPlaying && StreamQuality.StartsWith("â— Verbinde")) StreamQuality = "â— Live";
+            if (t.Bitrate > 0) StreamQuality = $"\u25CF {t.Codec} \u00B7 {t.Bitrate / 1000} kbps";
+            else if (_player.IsPlaying && StreamQuality.StartsWith("\u25CF Verbinde")) StreamQuality = "\u25CF Live";
             var np = m.Meta(MetadataType.NowPlaying) ?? m.Meta(MetadataType.Description);
-            if (IsValidTrack(np) && np != CurrentTitle) ApplyTitle(np!, _stationCts?.Token ?? default);
+            if (IsValidTrack(np) && np != CurrentTitle) ApplyTitle(np!, _stationCts?.Token ?? default); else if (!string.IsNullOrWhiteSpace(np) && !IsValidTrack(np) && AlbumCover != null) { _blockedOldTrack = CurrentTitle; CurrentTitle = SelectedStation?.Name ?? "Live-Stream"; AlbumCover = null; }
             else if (++_metaTick % 4 == 1 && SelectedStation != null && _stationCts != null) _ = PollIcyAsync(SelectedStation.Url, _stationCts.Token);
             else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = SelectedStation?.Name ?? "Live-Stream";
         }
@@ -132,7 +133,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         if (SelectedStation == null) return;
         Stop(); _stationCts = new CancellationTokenSource(); var ct = _stationCts.Token; _metaTick = 0; IsAdActive = false; IsPlaying = true;
-        CurrentTitle = $"Verbinde mit {SelectedStation.Name}..."; StreamQuality = "â— Verbinde..."; AlbumCover = null;
+        CurrentTitle = $"Verbinde mit {SelectedStation.Name}..."; StreamQuality = "\u25CF Verbinde..."; AlbumCover = null;
         LastPlayedUrl = SelectedStation.Url; Save();
         var media = new Media(_libVlc, new Uri(SelectedStation.Url));
         media.MetaChanged += OnMetaChanged; _ = media.Parse(MediaParseOptions.ParseNetwork);
@@ -143,7 +144,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         _stationCts?.Cancel(); _stationCts?.Dispose(); _stationCts = null;
         if (_player.Media != null) { _player.Media.MetaChanged -= OnMetaChanged; _player.Stop(); }
-        IsPlaying = false; IsAdActive = false; StreamQuality = "â— Gestoppt"; CurrentTitle = "Gestoppt"; AlbumCover = null;
+        IsPlaying = false; IsAdActive = false; StreamQuality = "\u25CF Gestoppt"; CurrentTitle = "Gestoppt"; AlbumCover = null;
     }
 
     private void OnMetaChanged(object? sender, MediaMetaChangedEventArgs e)
@@ -166,13 +167,13 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         return true;
     }
 
-    private async System.Threading.Tasks.Task PollIcyAsync(string url, CancellationToken ct) { var t = await _streamInfo.FetchCurrentTrackAsync(url, SelectedStation?.Name, ct); if (!ct.IsCancellationRequested && IsValidTrack(t) && t != CurrentTitle && IsPlaying) ApplyTitle(t!, ct); }
+    private async System.Threading.Tasks.Task PollIcyAsync(string url, CancellationToken ct) { var t = await _streamInfo.FetchCurrentTrackAsync(url, SelectedStation?.Name, ct); if (!ct.IsCancellationRequested && IsValidTrack(t) && t != CurrentTitle && t != _blockedOldTrack && IsPlaying) ApplyTitle(t!, ct); }
 
     private async void ApplyTitle(string title, CancellationToken ct)
     {
         var clean = System.Text.RegularExpressions.Regex.Replace(title, @"\s+", " ").Trim();
         if (ct.IsCancellationRequested || string.IsNullOrWhiteSpace(clean) || clean == CurrentTitle || !IsValidTrack(clean)) return;
-        CurrentTitle = clean; AlbumCover = null; IsAdActive = false; ApplyVol();
+        _blockedOldTrack = null; CurrentTitle = clean; AlbumCover = null; IsAdActive = false; ApplyVol();
         var bmp = await _cover.GetCoverAsync(clean);
         if (!ct.IsCancellationRequested && bmp != null && IsPlaying) AlbumCover = bmp;
     }
