@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -7,14 +6,22 @@ namespace RadioDeck.Services.Metadata;
 
 public static class TrackValidator
 {
+    public static string CleanTitle(string raw, string? stationName)
+    {
+        var s = Regex.Replace(raw, @"\s+", " ").Trim();
+        if (!string.IsNullOrWhiteSpace(stationName) && s.StartsWith(stationName + " - ", StringComparison.OrdinalIgnoreCase))
+            s = s[(stationName.Length + 3)..].Trim();
+        return s;
+    }
+
     public static bool IsRealSongTitle(string? raw, string? stationName)
     {
         if (string.IsNullOrWhiteSpace(raw)) return false;
-        var s = Regex.Replace(raw, @"\s+", " ").Trim();
-        if (s.Length <= 4 || s.StartsWith("***") || (!s.Contains("-") && !s.Contains("/"))) return false;
+        var s = CleanTitle(raw, stationName);
+        if (s.Length <= 4 || s.StartsWith("***") || (!s.Contains('-') && !s.Contains('/'))) return false;
         if (s.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".aac", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)) return false;
-        if (s.Contains("Das Beste", StringComparison.OrdinalIgnoreCase) || s.Contains("Werbung", StringComparison.OrdinalIgnoreCase) || s.Contains("Nachrichten", StringComparison.OrdinalIgnoreCase) || s.Contains("einfach", StringComparison.OrdinalIgnoreCase) && s.Contains("***")) return false;
-        if (!string.IsNullOrWhiteSpace(stationName) && Regex.Replace(s, @"[\s\-]+", "").Equals(Regex.Replace(stationName, @"[\s\-]+", ""), StringComparison.OrdinalIgnoreCase)) return false;
+        if (s.Contains("Das Beste", StringComparison.OrdinalIgnoreCase) || s.Contains("Werbung", StringComparison.OrdinalIgnoreCase) || s.Contains("Nachrichten", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!string.IsNullOrWhiteSpace(stationName) && Regex.Replace(s, @"[\s\-/]+", "").Equals(Regex.Replace(stationName, @"[\s\-/]+", ""), StringComparison.OrdinalIgnoreCase)) return false;
         return true;
     }
 

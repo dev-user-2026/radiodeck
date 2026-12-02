@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -25,18 +26,22 @@ public class StationJsonTrackSource : ITrackSource
                 home = rbDoc.RootElement.GetArrayLength() > 0 && rbDoc.RootElement[0].TryGetProperty("homepage", out var hp) ? hp.GetString()?.TrimEnd('/') : null;
                 _homepageCache[url] = home;
             }
-            if (string.IsNullOrWhiteSpace(home) || !Uri.TryCreate(home, UriKind.Absolute, out var baseUri)) return null;
-            var rootUrl = $"{baseUri.Scheme}://{baseUri.Host}";
-            foreach (var path in new[] { "/api/metadata", "/api/nowplaying", "/api/onair", "/onair.json" })
-            {
-                if (ct.IsCancellationRequested) return null;
-                try
+            var roots = new List<string>();
+            if (!string.IsNullOrWhiteSpace(home) && Uri.TryCreate(home, UriKind.Absolute, out var hUri)) roots.Add($"{hUri.Scheme}://{hUri.Host}");
+            if (Uri.TryCreate(url, UriKind.Absolute, out var sUri) && sUri.Host.Split('.') is { Length: >= 2 } hp2)
+                roots.Add($"https://www.{hp2[^2]}.{hp2[^1]}");
+
+            foreach (var rootUrl in roots.Distinct())
+                foreach (var path in new[] { "/api/metadata", "/api/nowplaying", "/api/onair", "/onair.json" })
                 {
-                    using var doc = JsonDocument.Parse(await _http.GetStringAsync(rootUrl + path, ct));
-                    if (TrackValidator.ExtractFromJson(doc.RootElement, stationName) is { } res) return res;
+                    if (ct.IsCancellationRequested) return null;
+                    try
+                    {
+                        using var doc = JsonDocument.Parse(await _http.GetStringAsync(rootUrl + path, ct));
+                        if (TrackValidator.ExtractFromJson(doc.RootElement, stationName) is { } res) return res;
+                    }
+                    catch { }
                 }
-                catch { }
-            }
         }
         catch { }
         return null;
