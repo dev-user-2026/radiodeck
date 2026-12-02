@@ -21,7 +21,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private readonly StreamInfoService _streamInfo = new();
     private CancellationTokenSource? _stationCts;
     private string? _blockedOldTrack;
-    private int _metaTick;
+    private int _metaTick; private bool _hasVlcMeta;
     private readonly ConfigService _cfgService = new();
     private readonly DispatcherTimer _timer;
     private bool _init = true;
@@ -99,8 +99,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             if (t.Bitrate > 0) StreamQuality = $"{(System.Text.Encoding.ASCII.GetString(BitConverter.GetBytes(t.Codec)).Trim().ToUpperInvariant() is var fc && (fc.Contains("MP4") || fc.Contains("AAC")) ? "AAC" : fc)} \u00B7 {t.Bitrate / 1000} kbps";
             else if (_player.IsPlaying && StreamQuality.StartsWith("\u25CF Verbinde")) StreamQuality = "Live";
             var np = new[] { m.Meta(MetadataType.NowPlaying), m.Meta(MetadataType.Title) }.FirstOrDefault(x => IsValidTrack(x)) ?? m.Meta(MetadataType.NowPlaying);
-            if (IsValidTrack(np) && np != CurrentTitle) ApplyTitle(new TrackResult(np!), _stationCts?.Token ?? default); 
-            else if (++_metaTick % 3 == 1 && SelectedStation != null && _stationCts != null) _ = PollIcyAsync(SelectedStation.Url, _stationCts.Token);
+            if (IsValidTrack(np)) { _hasVlcMeta = true; if (np != CurrentTitle) ApplyTitle(new TrackResult(np!), _stationCts?.Token ?? default); } 
+            else if (!_hasVlcMeta && ++_metaTick % 3 == 1 && SelectedStation != null && _stationCts != null) _ = PollIcyAsync(SelectedStation.Url, _stationCts.Token);
             else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = SelectedStation?.Name ?? "Live-Stream";
         }
         if (_sleepSec > 0 && --_sleepSec >= 0)
@@ -134,7 +134,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private void Play()
     {
         if (SelectedStation == null) return;
-        Stop(); _stationCts = new CancellationTokenSource(); var ct = _stationCts.Token; _metaTick = 0; _blockedOldTrack = null; IsAdActive = false; IsPlaying = true;
+        Stop(); _stationCts = new CancellationTokenSource(); var ct = _stationCts.Token; _metaTick = 0; _hasVlcMeta = false; _blockedOldTrack = null; IsAdActive = false; IsPlaying = true;
         CurrentTitle = $"Verbinde mit {SelectedStation.Name}..."; StreamQuality = "Verbinde..."; AlbumCover = null;
         LastPlayedUrl = SelectedStation.Url; Save();
         var media = new Media(_libVlc, new Uri(SelectedStation.Url));
@@ -154,7 +154,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if ((e.MetadataType == MetadataType.NowPlaying || e.MetadataType == MetadataType.Title) && sender is Media m && (new[] { m.Meta(MetadataType.NowPlaying), m.Meta(MetadataType.Title) }.FirstOrDefault(x => IsValidTrack(x))) is { Length: > 0 } title && IsValidTrack(title) && title != CurrentTitle)
         {
             var ct = _stationCts?.Token ?? default;
-            Dispatcher.UIThread.Post(() => ApplyTitle(new TrackResult(title), ct));
+            Dispatcher.UIThread.Post(() => { _hasVlcMeta = true; ApplyTitle(new TrackResult(title), ct); });
         }
     }
 
