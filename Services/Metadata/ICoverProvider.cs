@@ -6,5 +6,5 @@ namespace RadioDeck.Services.Metadata;
 
 public interface ICoverProvider
 {
-    Task<Bitmap?> GetCoverAsync(TrackResult track, CancellationToken ct);
+    Task<Bitmap?> GetCoverAsync(string artist, string title, CancellationToken ct);
 }

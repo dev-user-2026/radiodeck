@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text.Json;
 using RadioDeck.Models;
@@ -12,7 +12,7 @@ public class ConfigService
     public AppConfig Load()
     {
         if (File.Exists(_path) && JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(_path)) is { } cfg) return cfg;
-        var u1 = new UriBuilder("https", "liveradio.swr.de") { Path = "sw282p3/swr3/play.mp3" }.Uri.ToString();
+        var u1 = new UriBuilder("https", "://rndfnk.com") { Path = "swr/swr3/live/mp3/128/stream.mp3" }.Uri.ToString();
         var u2 = new UriBuilder("https", "st01.sslstream.dlf.de") { Path = "dlf/01/128/mp3/stream.mp3" }.Uri.ToString();
         var def = new AppConfig { LastPlayedUrl = u1 };
         def.Stations.Add(new Station { Name = "SWR3", Url = u1 });

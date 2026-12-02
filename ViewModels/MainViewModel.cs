@@ -178,7 +178,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         var clean = System.Text.RegularExpressions.Regex.Replace(title, @"\s+", " ").Trim();
         if (ct.IsCancellationRequested || string.IsNullOrWhiteSpace(clean) || clean == CurrentTitle || !IsValidTrack(clean)) return;
         _blockedOldTrack = null; CurrentTitle = clean; AlbumCover = null; IsAdActive = false; ApplyVol();
-        var bmp = await _cover.GetCoverAsync(track with { Title = clean }, ct);
+        var sp = clean.Split(new[] { " - ", " / ", "-" }, 2, StringSplitOptions.TrimEntries); var bmp = await _cover.GetCoverAsync(sp.Length == 2 ? sp[0] : "", sp.Length == 2 ? sp[1] : clean, ct);
         if (!ct.IsCancellationRequested && bmp != null && IsPlaying) AlbumCover = bmp;
     }
 

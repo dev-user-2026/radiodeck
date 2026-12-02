@@ -16,7 +16,7 @@ public class StreamInfoService
     private readonly string _cachePath = Path.Combine(AppContext.BaseDirectory, "station_sources.json");
     private readonly Dictionary<string, int> _sourceMap;
     private readonly HashSet<string> _detecting = new();
-    private readonly ITrackSource[] _sources = [new IcyTrackSource(), new StationJsonTrackSource(), new TuneInTrackSource(), new RadioBrowserTrackSource()];
+    private readonly ITrackSource[] _sources = [new SwrTrackSource(), new IcyTrackSource(), new StationJsonTrackSource(), new TuneInTrackSource(), new RadioBrowserTrackSource()];
 
     public StreamInfoService()
     {
