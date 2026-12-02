@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.Linq;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -22,12 +23,12 @@ public class SwrTrackSource : ITrackSource
             var uri = new UriBuilder("https", "www.swr3.de") { Path = "playlisten/index.html" }.Uri;
             var html = await _http.GetStringAsync(uri, ct);
             var txt = Regex.Replace(Regex.Replace(html, "<[^>]+>", " "), @"\s+", " ");
-            var m = Regex.Match(txt, @"(\d{2}\.\d{2}\.\d{4}\s+\d{2}:\d{2})\s+Titel\s+(.+?)\s+Interpret\s+(.+?)\s+(?:Credits|Komponiert)");
-            if (!m.Success) return null;
-            if (DateTime.TryParseExact(m.Groups[1].Value, "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var ts))
-                if ((DateTime.Now - ts).TotalMinutes > 7) return null;
-            var full = $"{m.Groups[3].Value.Trim()} - {m.Groups[2].Value.Trim()}";
-            return TrackValidator.IsRealSongTitle(full, stationName) ? new TrackResult(full) : null;
+            var latest = Regex.Matches(txt, @"(\d{2}\.\d{2}\.\d{4}\s+\d{2}:\d{2})\s+Titel\s+(.+?)\s+Interpret\s+(.+?)\s+(?:Credits|Komponiert)")
+                .Select(m => (Ok: DateTime.TryParseExact(m.Groups[1].Value, "dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var ts), Ts: ts, Full: $"{m.Groups[3].Value.Trim()} - {m.Groups[2].Value.Trim()}"))
+                .Where(x => x.Ok && (DateTime.Now - x.Ts).TotalMinutes <= 25)
+                .OrderByDescending(x => x.Ts)
+                .FirstOrDefault();
+            return latest.Ok && TrackValidator.IsRealSongTitle(latest.Full, stationName) ? new TrackResult(latest.Full) : null;
         }
         catch { return null; }
     }
