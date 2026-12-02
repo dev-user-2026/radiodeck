@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using LibVLCSharp.Shared;
 using RadioDeck.Models;
 using RadioDeck.Services;
+using RadioDeck.Services.Metadata;
 
 namespace RadioDeck.ViewModels;
 
@@ -16,7 +17,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 {
     private readonly LibVLC _libVlc = new();
     private readonly MediaPlayer _player;
-    private readonly CoverService _cover = new();
+    private readonly ICoverProvider _cover = new CoverProvider();
     private readonly StreamInfoService _streamInfo = new();
     private CancellationTokenSource? _stationCts;
     private string? _blockedOldTrack;
@@ -97,8 +98,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             var t = m.Tracks.FirstOrDefault(x => x.TrackType == TrackType.Audio);
             if (t.Bitrate > 0) StreamQuality = $"{(System.Text.Encoding.ASCII.GetString(BitConverter.GetBytes(t.Codec)).Trim().ToUpperInvariant() is var fc && (fc.Contains("MP4") || fc.Contains("AAC")) ? "AAC" : fc)} \u00B7 {t.Bitrate / 1000} kbps";
             else if (_player.IsPlaying && StreamQuality.StartsWith("\u25CF Verbinde")) StreamQuality = "Live";
-            var np = m.Meta(MetadataType.NowPlaying) ?? m.Meta(MetadataType.Description);
-            if (IsValidTrack(np) && np != CurrentTitle) ApplyTitle(np!, _stationCts?.Token ?? default); else if (!string.IsNullOrWhiteSpace(np) && !IsValidTrack(np) && AlbumCover != null) { _blockedOldTrack = CurrentTitle; CurrentTitle = SelectedStation?.Name ?? "Live-Stream"; AlbumCover = null; }
+            var np = m.Meta(MetadataType.NowPlaying);
+            if (IsValidTrack(np) && np != CurrentTitle) ApplyTitle(new TrackResult(np!), _stationCts?.Token ?? default); else if (!string.IsNullOrWhiteSpace(np) && !IsValidTrack(np) && AlbumCover != null) { _blockedOldTrack = CurrentTitle; CurrentTitle = SelectedStation?.Name ?? "Live-Stream"; AlbumCover = null; }
             else if (++_metaTick % 4 == 1 && SelectedStation != null && _stationCts != null) _ = PollIcyAsync(SelectedStation.Url, _stationCts.Token);
             else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = SelectedStation?.Name ?? "Live-Stream";
         }
@@ -153,11 +154,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (e.MetadataType == MetadataType.NowPlaying && sender is Media m && m.Meta(MetadataType.NowPlaying) is { Length: > 0 } title && IsValidTrack(title) && title != CurrentTitle)
         {
             var ct = _stationCts?.Token ?? default;
-            Dispatcher.UIThread.Post(() => ApplyTitle(title, ct));
+            Dispatcher.UIThread.Post(() => ApplyTitle(new TrackResult(title), ct));
         }
     }
 
-    private bool IsValidTrack(string? t)
+    private bool IsValidTrack(string? t) => TrackValidator.IsRealSongTitle(t, SelectedStation?.Name);
+    private bool UnusedOldValidator(string? t)
     {
         if (string.IsNullOrWhiteSpace(t)) return false;
         var s = t.Trim();
@@ -168,14 +170,15 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         return true;
     }
 
-    private async System.Threading.Tasks.Task PollIcyAsync(string url, CancellationToken ct) { var t = await _streamInfo.FetchCurrentTrackAsync(url, SelectedStation?.Name, ct); if (!ct.IsCancellationRequested && IsValidTrack(t) && t != CurrentTitle && t != _blockedOldTrack && IsPlaying) ApplyTitle(t!, ct); }
+    private async System.Threading.Tasks.Task PollIcyAsync(string url, CancellationToken ct) { var t = await _streamInfo.FetchCurrentTrackAsync(url, SelectedStation?.Name, ct); if (!ct.IsCancellationRequested && t != null && IsValidTrack(t.Title) && t.Title != CurrentTitle && t.Title != _blockedOldTrack && IsPlaying) ApplyTitle(t, ct); }
 
-    private async void ApplyTitle(string title, CancellationToken ct)
+    private async void ApplyTitle(TrackResult track, CancellationToken ct)
     {
+        var title = track.Title;
         var clean = System.Text.RegularExpressions.Regex.Replace(title, @"\s+", " ").Trim();
         if (ct.IsCancellationRequested || string.IsNullOrWhiteSpace(clean) || clean == CurrentTitle || !IsValidTrack(clean)) return;
         _blockedOldTrack = null; CurrentTitle = clean; AlbumCover = null; IsAdActive = false; ApplyVol();
-        var bmp = await _cover.GetCoverAsync(clean);
+        var bmp = await _cover.GetCoverAsync(track with { Title = clean }, ct);
         if (!ct.IsCancellationRequested && bmp != null && IsPlaying) AlbumCover = bmp;
     }
 
