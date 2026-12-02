@@ -84,7 +84,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(MuteTip)); Save();
     }
 
-    private void ApplyVol() => _player.Volume = (AutoAdDucking && IsAdActive) ? Math.Min(Volume, 15) : Volume;
+    private void ApplyVol() => _player.Volume = Volume;
 
     private void OnTick(object? sender, EventArgs e)
     {
@@ -93,8 +93,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             var t = m.Tracks.FirstOrDefault(x => x.TrackType == TrackType.Audio);
             if (t.Bitrate > 0) StreamQuality = $"● {t.Codec} · {t.Bitrate / 1000} kbps";
             else if (_player.IsPlaying && StreamQuality.StartsWith("● Verbinde")) StreamQuality = "● Live";
-            var np = m.Meta(MetadataType.NowPlaying) ?? m.Meta(MetadataType.Title);
-            if (!string.IsNullOrWhiteSpace(np) && np != SelectedStation?.Name && np != CurrentTitle) ApplyTitle(np);
+            var np = m.Meta(MetadataType.NowPlaying);
+            if (!string.IsNullOrWhiteSpace(np) && !np.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) && np != SelectedStation?.Name && np != CurrentTitle) ApplyTitle(np);
             else if (++_metaTick % 8 == 1 && SelectedStation != null) _ = PollIcyAsync(SelectedStation.Url);
             else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = "Live-Stream";
         }
@@ -153,7 +153,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private async void ApplyTitle(string title)
     {
-        bool ad = !title.Contains('-') || title.Contains("Werbung", StringComparison.OrdinalIgnoreCase);
+        bool ad = false;
         CurrentTitle = title; IsAdActive = ad; ApplyVol();
         AlbumCover = ad ? null : await _cover.GetCoverAsync(title);
     }
