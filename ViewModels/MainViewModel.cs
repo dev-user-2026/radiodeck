@@ -163,9 +163,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private async void ApplyTitle(string title)
     {
-        bool ad = false;
-        CurrentTitle = title; IsAdActive = ad; ApplyVol();
-        AlbumCover = ad ? null : await _cover.GetCoverAsync(title);
+        var clean = System.Text.RegularExpressions.Regex.Replace(title, @"\s+", " ").Trim();
+        if (string.IsNullOrWhiteSpace(clean)) return;
+        CurrentTitle = clean; IsAdActive = false; ApplyVol();
+        AlbumCover = await _cover.GetCoverAsync(clean);
     }
 
     private void Save() { if (!_init) _cfgService.Save(new AppConfig { LastPlayedUrl = LastPlayedUrl, Volume = Volume, AutoAdDucking = AutoAdDucking, Theme = CurrentTheme, Stations = Stations.ToList() }); }
