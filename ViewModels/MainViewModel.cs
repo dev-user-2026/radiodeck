@@ -1,6 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -17,6 +18,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private readonly MediaPlayer _player;
     private readonly CoverService _cover = new();
     private readonly StreamInfoService _streamInfo = new();
+    private CancellationTokenSource? _stationCts;
     private int _metaTick;
     private readonly ConfigService _cfgService = new();
     private readonly DispatcherTimer _timer;
@@ -36,15 +38,15 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] public partial AppColorTheme CurrentTheme { get; set; } = AppColorTheme.AmberDark;
     [ObservableProperty] public partial bool AutoAdDucking { get; set; } = true;
     [ObservableProperty] public partial bool IsAdActive { get; set; }
-    [ObservableProperty] public partial string StreamQuality { get; set; } = "● Bereit";
+    [ObservableProperty] public partial string StreamQuality { get; set; } = "â— Bereit";
     [ObservableProperty] public partial string SleepTimerText { get; set; } = "Aus";
 
     public string PlayStopTip => IsPlaying ? "Wiedergabe stoppen" : "Wiedergabe starten";
     public string MuteTip => IsMuted ? "Ton einschalten" : "Stummschalten";
     public string MiniModeTip => IsMiniMode ? "Senderliste einblenden" : "In Mini-Player wechseln";
     public string ThemeTip => $"Theme: {CurrentTheme} (Klick zum Wechseln)";
-    public string AdDuckTip => !AutoAdDucking ? "Auto-Werbe-Leise: Aus" : (IsAdActive ? "Werbung erkannt (Lautstärke reduziert)" : "Auto-Werbe-Leise: Aktiv");
-    public string SleepTip => _sleepSec == 0 ? "Sleep-Timer: Aus (Klick für 15 Min.)" : $"Sleep-Timer aktiv: {SleepTimerText} verbleibend";
+    public string AdDuckTip => !AutoAdDucking ? "Auto-Werbe-Leise: Aus" : (IsAdActive ? "Werbung erkannt (LautstÃ¤rke reduziert)" : "Auto-Werbe-Leise: Aktiv");
+    public string SleepTip => _sleepSec == 0 ? "Sleep-Timer: Aus (Klick fÃ¼r 15 Min.)" : $"Sleep-Timer aktiv: {SleepTimerText} verbleibend";
 
     public MainViewModel()
     {
@@ -91,11 +93,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (IsPlaying && _player.Media is { } m)
         {
             var t = m.Tracks.FirstOrDefault(x => x.TrackType == TrackType.Audio);
-            if (t.Bitrate > 0) StreamQuality = $"● {t.Codec} · {t.Bitrate / 1000} kbps";
-            else if (_player.IsPlaying && StreamQuality.StartsWith("● Verbinde")) StreamQuality = "● Live";
+            if (t.Bitrate > 0) StreamQuality = $"â— {t.Codec} Â· {t.Bitrate / 1000} kbps";
+            else if (_player.IsPlaying && StreamQuality.StartsWith("â— Verbinde")) StreamQuality = "â— Live";
             var np = m.Meta(MetadataType.NowPlaying) ?? m.Meta(MetadataType.Description);
-            if (IsValidTrack(np) && np != CurrentTitle) ApplyTitle(np!);
-            else if (++_metaTick % 4 == 1 && SelectedStation != null) _ = PollIcyAsync(SelectedStation.Url);
+            if (IsValidTrack(np) && np != CurrentTitle) ApplyTitle(np!, _stationCts?.Token ?? default);
+            else if (++_metaTick % 4 == 1 && SelectedStation != null && _stationCts != null) _ = PollIcyAsync(SelectedStation.Url, _stationCts.Token);
             else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = SelectedStation?.Name ?? "Live-Stream";
         }
         if (_sleepSec > 0 && --_sleepSec >= 0)
@@ -129,27 +131,31 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private void Play()
     {
         if (SelectedStation == null) return;
-        Stop(); _metaTick = 0; IsAdActive = false; IsPlaying = true;
-        CurrentTitle = $"Verbinde mit {SelectedStation.Name}..."; StreamQuality = "● Verbinde..."; AlbumCover = null;
+        Stop(); _stationCts = new CancellationTokenSource(); var ct = _stationCts.Token; _metaTick = 0; IsAdActive = false; IsPlaying = true;
+        CurrentTitle = $"Verbinde mit {SelectedStation.Name}..."; StreamQuality = "â— Verbinde..."; AlbumCover = null;
         LastPlayedUrl = SelectedStation.Url; Save();
         var media = new Media(_libVlc, new Uri(SelectedStation.Url));
         media.MetaChanged += OnMetaChanged; _ = media.Parse(MediaParseOptions.ParseNetwork);
-        ApplyVol(); _player.Mute = IsMuted; _player.Play(media); _ = PollIcyAsync(SelectedStation.Url);
+        ApplyVol(); _player.Mute = IsMuted; _player.Play(media); _ = PollIcyAsync(SelectedStation.Url, ct);
     }
 
     private void Stop()
     {
+        _stationCts?.Cancel(); _stationCts?.Dispose(); _stationCts = null;
         if (_player.Media != null) { _player.Media.MetaChanged -= OnMetaChanged; _player.Stop(); }
-        IsPlaying = false; IsAdActive = false; StreamQuality = "● Gestoppt"; CurrentTitle = "Gestoppt"; AlbumCover = null;
+        IsPlaying = false; IsAdActive = false; StreamQuality = "â— Gestoppt"; CurrentTitle = "Gestoppt"; AlbumCover = null;
     }
 
     private void OnMetaChanged(object? sender, MediaMetaChangedEventArgs e)
     {
         if (e.MetadataType == MetadataType.NowPlaying && sender is Media m && m.Meta(MetadataType.NowPlaying) is { Length: > 0 } title && IsValidTrack(title) && title != CurrentTitle)
-            Dispatcher.UIThread.Post(() => ApplyTitle(title));
+        {
+            var ct = _stationCts?.Token ?? default;
+            Dispatcher.UIThread.Post(() => ApplyTitle(title, ct));
+        }
     }
 
-        private bool IsValidTrack(string? t)
+    private bool IsValidTrack(string? t)
     {
         if (string.IsNullOrWhiteSpace(t)) return false;
         var s = t.Trim();
@@ -160,18 +166,19 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         return true;
     }
 
-    private async System.Threading.Tasks.Task PollIcyAsync(string url) { if (await _streamInfo.FetchCurrentTrackAsync(url, SelectedStation?.Name) is { } t && IsValidTrack(t) && t != CurrentTitle && IsPlaying) ApplyTitle(t); }
+    private async System.Threading.Tasks.Task PollIcyAsync(string url, CancellationToken ct) { var t = await _streamInfo.FetchCurrentTrackAsync(url, SelectedStation?.Name, ct); if (!ct.IsCancellationRequested && IsValidTrack(t) && t != CurrentTitle && IsPlaying) ApplyTitle(t!, ct); }
 
-    private async void ApplyTitle(string title)
+    private async void ApplyTitle(string title, CancellationToken ct)
     {
         var clean = System.Text.RegularExpressions.Regex.Replace(title, @"\s+", " ").Trim();
-        if (string.IsNullOrWhiteSpace(clean) || clean == CurrentTitle || !IsValidTrack(clean)) return;
-        var st = SelectedStation;
-        CurrentTitle = clean; IsAdActive = false; ApplyVol();
+        if (ct.IsCancellationRequested || string.IsNullOrWhiteSpace(clean) || clean == CurrentTitle || !IsValidTrack(clean)) return;
+        CurrentTitle = clean; AlbumCover = null; IsAdActive = false; ApplyVol();
         var bmp = await _cover.GetCoverAsync(clean);
-        if (bmp != null && SelectedStation == st && IsPlaying) AlbumCover = bmp;
+        if (!ct.IsCancellationRequested && bmp != null && IsPlaying) AlbumCover = bmp;
     }
 
     private void Save() { if (!_init) _cfgService.Save(new AppConfig { LastPlayedUrl = LastPlayedUrl, Volume = Volume, AutoAdDucking = AutoAdDucking, Theme = CurrentTheme, Stations = Stations.ToList() }); }
-    public void Dispose() { _timer.Stop(); _player.Dispose(); _libVlc.Dispose(); }
+    public void Dispose() { _stationCts?.Cancel(); _timer.Stop(); _player.Dispose(); _libVlc.Dispose(); }
 }
+
+

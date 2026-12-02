@@ -1,94 +1,151 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace RadioDeck.Services;
 
 public class StreamInfoService
 {
-    private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromSeconds(4) };
+    private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = true });
+    private readonly string _cachePath = Path.Combine(AppContext.BaseDirectory, "station_sources.json");
+    private readonly Dictionary<string, int> _sourceMap;
 
-    private async Task<HttpResponseMessage> GetIcyAsync(Uri uri)
+    public StreamInfoService()
+    {
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("RadioDeck/1.0");
+        _sourceMap = File.Exists(_cachePath) ? JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(_cachePath)) ?? new() : new();
+    }
+
+    private void SaveSource(string url, int rank)
+    {
+        if (_sourceMap.TryGetValue(url, out int cur) && cur == rank) return;
+        _sourceMap[url] = rank;
+        try { File.WriteAllText(_cachePath, JsonSerializer.Serialize(_sourceMap)); } catch { }
+    }
+
+    private async Task<HttpResponseMessage> GetIcyAsync(Uri uri, CancellationToken ct)
     {
         var req = new HttpRequestMessage(HttpMethod.Get, uri);
         req.Headers.TryAddWithoutValidation("Icy-MetaData", "1");
         req.Headers.TryAddWithoutValidation("User-Agent", "VLC/3.0.20 LibVLC/3.0.20");
-        return await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
+        return await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
     }
 
-    public async Task<string?> ResolveStationNameAsync(string url)
+    public async Task<string?> ResolveStationNameAsync(string url, CancellationToken ct = default)
     {
         if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)) return null;
-        try { using var resp = await GetIcyAsync(uri); return resp.Headers.FirstOrDefault(h => h.Key.Equals("icy-name", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault()?.Trim(); }
+        try { using var resp = await GetIcyAsync(uri, ct); return resp.Headers.FirstOrDefault(h => h.Key.Equals("icy-name", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault()?.Trim(); }
         catch { return null; }
     }
 
-    public async Task<string?> FetchCurrentTrackAsync(string url, string? stationName = null)
+    public async Task<string?> FetchCurrentTrackAsync(string url, string? stationName, CancellationToken ct)
     {
-        var webTask = FetchWebFallbackAsync(url, stationName);
-        if (Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
+        int start = _sourceMap.TryGetValue(url, out int saved) ? saved : 1;
+        for (int rank = start; rank <= 4; rank++)
         {
-            try
+            if (ct.IsCancellationRequested) return null;
+            string? res = rank switch
             {
-                using var resp = await GetIcyAsync(uri);
-                var hVal = resp.Headers.FirstOrDefault(h => h.Key.Equals("icy-metaint", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault();
-                if (int.TryParse(hVal, out int metaInt) && metaInt > 0)
-                {
-                    await using var stream = await resp.Content.ReadAsStreamAsync();
-                    var skip = new byte[Math.Min(metaInt, 8192)];
-                    int rem = metaInt;
-                    while (rem > 0) { int r = await stream.ReadAsync(skip.AsMemory(0, Math.Min(rem, skip.Length))); if (r <= 0) break; rem -= r; }
-                    int lenByte = stream.ReadByte();
-                    if (lenByte > 0)
-                    {
-                        var metaBuf = new byte[lenByte * 16];
-                        int off = 0;
-                        while (off < metaBuf.Length) { int r = await stream.ReadAsync(metaBuf.AsMemory(off, metaBuf.Length - off)); if (r <= 0) break; off += r; }
-                        var text = Encoding.UTF8.GetString(metaBuf, 0, off);
-                        if (text.Contains('\uFFFD')) text = Encoding.Latin1.GetString(metaBuf, 0, off);
-                        var m = Regex.Match(text, "StreamTitle='(.*?)';");
-                        if (m.Success && !string.IsNullOrWhiteSpace(m.Groups[1].Value))
-                        {
-                            var st = m.Groups[1].Value.Trim();
-                            if (stationName == null || !st.Equals(stationName, StringComparison.OrdinalIgnoreCase)) return st;
-                        }
-                    }
-                }
-            }
-            catch { }
+                1 => await TryIcyAsync(url, stationName, ct),
+                2 => await TrySenderJsonAsync(url, stationName, ct),
+                3 => await TryTuneInJsonAsync(stationName, ct),
+                _ => await TryRadioBrowserJsonAsync(url, ct)
+            };
+            if (!string.IsNullOrWhiteSpace(res)) { SaveSource(url, rank); return res; }
         }
-        return await webTask;
+        return null;
     }
 
-    private async Task<string?> FetchWebFallbackAsync(string url, string? stationName)
+    private async Task<string?> TryIcyAsync(string url, string? stationName, CancellationToken ct)
+    {
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)) return null;
+        try
+        {
+            using var resp = await GetIcyAsync(uri, ct);
+            var hVal = resp.Headers.FirstOrDefault(h => h.Key.Equals("icy-metaint", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault();
+            if (!int.TryParse(hVal, out int metaInt) || metaInt <= 0) return null;
+            await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+            var skip = new byte[Math.Min(metaInt, 8192)];
+            for (int rem = metaInt; rem > 0;) { int r = await stream.ReadAsync(skip.AsMemory(0, Math.Min(rem, skip.Length)), ct); if (r <= 0) return null; rem -= r; }
+            int lenByte = stream.ReadByte();
+            if (lenByte <= 0) return null;
+            var metaBuf = new byte[lenByte * 16];
+            for (int off = 0; off < metaBuf.Length;) { int r = await stream.ReadAsync(metaBuf.AsMemory(off, metaBuf.Length - off), ct); if (r <= 0) break; off += r; }
+            var text = Encoding.UTF8.GetString(metaBuf);
+            if (text.Contains('\uFFFD')) text = Encoding.Latin1.GetString(metaBuf);
+            var m = Regex.Match(text, "StreamTitle='(.*?)';");
+            var st = m.Success ? m.Groups[1].Value.Trim() : null;
+            return !string.IsNullOrWhiteSpace(st) && (stationName == null || !st.Equals(stationName, StringComparison.OrdinalIgnoreCase)) ? st : null;
+        }
+        catch { return null; }
+    }
+
+    private async Task<string?> TrySenderJsonAsync(string url, string? stationName, CancellationToken ct)
     {
         try
         {
             string key = $"{stationName} {url}".ToLowerInvariant();
-            string slug = Regex.Replace((stationName ?? "").ToLowerInvariant(), @"[^a-z0-9]", "");
-            if (key.Contains("oldie")) slug = "oldieantenne";
-            if (slug.Length >= 4)
-            {
-                var orbBase = Encoding.UTF8.GetString(Convert.FromBase64String("aHR0cHM6Ly9vbmxpbmVyYWRpb2JveC5jb20vZGUv"));
-                var req = new HttpRequestMessage(HttpMethod.Get, $"{orbBase}{slug}/?_={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}");
-                req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0");
-                req.Headers.TryAddWithoutValidation("Cache-Control", "no-cache, no-store");
-                var html = await (await _http.SendAsync(req)).Content.ReadAsStringAsync();
-                var live = Regex.Match(html, @"class=""(?:station-title|player__title|live-title|track_history_item)""[^>]*>(.*?)</", RegexOptions.IgnoreCase);
-                if (live.Success)
-                {
-                    var t = WebUtility.HtmlDecode(Regex.Replace(live.Groups[1].Value, "<[^>]+>", " ")).Trim();
-                    t = Regex.Replace(t, @"\s+", " ");
-                    if (t.Length > 4 && t.Contains('-')) return t;
-                }
-            }
+            string? api = key.Contains("oldie") ? "https://oldie-antenne.de"
+                        : key.Contains("rockantenne") || key.Contains("rock antenne") ? "https://rockantenne.de"
+                        : key.Contains("antenne") ? "https://antenne.de" : null;
+            if (api == null) return null;
+            using var doc = JsonDocument.Parse(await _http.GetStringAsync(api, ct));
+            return FindTrackInJson(doc.RootElement);
+        }
+        catch { return null; }
+    }
+
+    private async Task<string?> TryTuneInJsonAsync(string? stationName, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(stationName)) return null;
+        try
+        {
+            var api = $"https://radiotime.com{Uri.EscapeDataString(stationName)}&render=json";
+            using var doc = JsonDocument.Parse(await _http.GetStringAsync(api, ct));
+            if (doc.RootElement.TryGetProperty("body", out var body))
+                foreach (var item in body.EnumerateArray())
+                    if (item.TryGetProperty("subtext", out var sub) && sub.GetString() is { Length: > 4 } t && t.Contains('-'))
+                        return t.Trim();
         }
         catch { }
+        return null;
+    }
+
+    private async Task<string?> TryRadioBrowserJsonAsync(string url, CancellationToken ct)
+    {
+        try
+        {
+            var api = $"https://radio-browser.info{Uri.EscapeDataString(url)}";
+            using var doc = JsonDocument.Parse(await _http.GetStringAsync(api, ct));
+            if (doc.RootElement.GetArrayLength() > 0 && doc.RootElement[0].TryGetProperty("lastcheckok", out _))
+                return FindTrackInJson(doc.RootElement[0]);
+        }
+        catch { }
+        return null;
+    }
+
+    private static string? FindTrackInJson(JsonElement el)
+    {
+        if (el.ValueKind == JsonValueKind.Object)
+        {
+            string? artist = null, title = null;
+            foreach (var p in el.EnumerateObject())
+            {
+                if (p.Name.Equals("artist", StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind == JsonValueKind.String) artist = p.Value.GetString();
+                if (p.Name.Equals("title", StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind == JsonValueKind.String) title = p.Value.GetString();
+            }
+            if (!string.IsNullOrWhiteSpace(artist) && !string.IsNullOrWhiteSpace(title)) return $"{artist.Trim()} - {title.Trim()}";
+            foreach (var p in el.EnumerateObject()) if (FindTrackInJson(p.Value) is { } sub) return sub;
+        }
+        else if (el.ValueKind == JsonValueKind.Array)
+            foreach (var item in el.EnumerateArray()) if (FindTrackInJson(item) is { } sub) return sub;
         return null;
     }
 }
