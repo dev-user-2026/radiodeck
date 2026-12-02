@@ -162,7 +162,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (s.Length <= 4 || s.Equals("mp3", StringComparison.OrdinalIgnoreCase) || s.Equals("aac", StringComparison.OrdinalIgnoreCase) || s.Equals("stream", StringComparison.OrdinalIgnoreCase)) return false;
         if (s.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".aac", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)) return false;
         if (s.Contains("Das Beste", StringComparison.OrdinalIgnoreCase) || s.Contains("Werbung", StringComparison.OrdinalIgnoreCase) || s.Contains("Nachrichten", StringComparison.OrdinalIgnoreCase)) return false;
-        if (SelectedStation != null && (s.Equals(SelectedStation.Name, StringComparison.OrdinalIgnoreCase) || SelectedStation.Name.Contains(s, StringComparison.OrdinalIgnoreCase) || s.Contains(SelectedStation.Name, StringComparison.OrdinalIgnoreCase))) return false;
+        if (SelectedStation != null && System.Text.RegularExpressions.Regex.Replace(s, @"[\s\-]+", "").Equals(System.Text.RegularExpressions.Regex.Replace(SelectedStation.Name, @"[\s\-]+", ""), StringComparison.OrdinalIgnoreCase)) return false;
         return true;
     }
 
