@@ -98,10 +98,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             var t = m.Tracks.FirstOrDefault(x => x.TrackType == TrackType.Audio);
             if (t.Bitrate > 0) StreamQuality = $"{(System.Text.Encoding.ASCII.GetString(BitConverter.GetBytes(t.Codec)).Trim().ToUpperInvariant() is var fc && (fc.Contains("MP4") || fc.Contains("AAC")) ? "AAC" : fc)} \u00B7 {t.Bitrate / 1000} kbps";
             else if (_player.IsPlaying && StreamQuality.StartsWith("\u25CF Verbinde")) StreamQuality = "Live";
-            var np = (string?)null;
+            var np = new[] { m.Meta(MetadataType.NowPlaying), m.Meta(MetadataType.Title) }.FirstOrDefault(x => IsValidTrack(x));
             if (IsValidTrack(np)) { _hasVlcMeta = true; if (np != CurrentTitle) ApplyTitle(new TrackResult(np!), _stationCts?.Token ?? default); } 
             
-            else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = SelectedStation?.Name ?? "Live-Stream";
+            else if (!_hasVlcMeta && ++_metaTick % 3 == 1 && SelectedStation != null && _stationCts != null) _ = PollIcyAsync(SelectedStation.Url, _stationCts.Token); else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = SelectedStation?.Name ?? "Live-Stream";
         }
         if (_sleepSec > 0 && --_sleepSec >= 0)
         {
@@ -139,7 +139,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         LastPlayedUrl = SelectedStation.Url; Save();
         var media = new Media(_libVlc, new Uri(SelectedStation.Url));
         media.MetaChanged += OnMetaChanged; _ = media.Parse(MediaParseOptions.ParseNetwork);
-        ApplyVol(); _player.Mute = IsMuted; _player.Play(media); _ = _streamInfo.RunMetadataListenerAsync(SelectedStation.Url, SelectedStation.Name, ct);
+        ApplyVol(); _player.Mute = IsMuted; _player.Play(media); _ = PollIcyAsync(SelectedStation.Url, ct);
     }
 
     private void Stop()
