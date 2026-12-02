@@ -170,7 +170,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         return true;
     }
 
-    private async System.Threading.Tasks.Task PollIcyAsync(string url, CancellationToken ct) { var t = await _streamInfo.FetchCurrentTrackAsync(url, SelectedStation?.Name, ct); if (!ct.IsCancellationRequested && t != null && IsValidTrack(t.Title) && t.Title != CurrentTitle && t.Title != _blockedOldTrack && IsPlaying) ApplyTitle(t, ct); }
+    private async System.Threading.Tasks.Task PollIcyAsync(string url, CancellationToken ct) { var t = await _streamInfo.FetchCurrentTrackAsync(url, SelectedStation?.Name, ct); if (ct.IsCancellationRequested || t == null || !IsPlaying) return; if (t.IsBreak) { CurrentTitle = SelectedStation?.Name ?? "Live-Stream"; AlbumCover = null; return; } if (IsValidTrack(t.Title) && t.Title != CurrentTitle && t.Title != _blockedOldTrack) ApplyTitle(t, ct); }
 
     private async void ApplyTitle(TrackResult track, CancellationToken ct)
     {
