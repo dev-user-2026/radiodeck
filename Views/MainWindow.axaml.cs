@@ -1,4 +1,10 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -10,7 +16,7 @@ namespace RadioDeck.Views;
 public partial class MainWindow : Window
 {
     private bool _forceClose;
-    public MainWindow() { AvaloniaXamlLoader.Load(this); AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel); }
+    public MainWindow() { AvaloniaXamlLoader.Load(this); AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel); Opened += async (_, _) => { await Task.Delay(700); Dispatcher.UIThread.Post(SaveStartupShot); }; } private void SaveStartupShot() { try { var d = new DirectoryInfo(AppContext.BaseDirectory); while (d != null && !d.Name.Equals("radiodeck", StringComparison.OrdinalIgnoreCase)) d = d.Parent; var helper = d?.Parent != null ? Path.Combine(d.Parent.FullName, "radiodeck-helper") : AppContext.BaseDirectory; Directory.CreateDirectory(helper); var px = new PixelSize(Math.Max(1, (int)Bounds.Width), Math.Max(1, (int)Bounds.Height)); using var rtb = new RenderTargetBitmap(px, new Vector(96, 96)); rtb.Render(this); rtb.Save(Path.Combine(helper, "app.png")); } catch { } }
 
     protected override async void OnClosing(WindowClosingEventArgs e)
     {

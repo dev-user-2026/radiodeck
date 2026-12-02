@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
@@ -36,7 +36,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] public partial int Volume { get; set; } = 80;
     [ObservableProperty] public partial bool IsMuted { get; set; }
     [ObservableProperty] public partial bool IsMiniMode { get; set; }
-    partial void OnCurrentTitleChanged(string value) { if (!IsValidTrack(value)) AlbumCover = null; }
+    partial void OnCurrentTitleChanged(string value) { if (!IsValidTrack(value)) AlbumCover = null; OnPropertyChanged(nameof(StatusMarqueeText)); }
     partial void OnIsMiniModeChanged(bool value) => OnPropertyChanged(nameof(MiniModeTip));
     [ObservableProperty] public partial AppColorTheme CurrentTheme { get; set; } = AppColorTheme.AmberDark;
     [ObservableProperty] public partial bool AutoAdDucking { get; set; } = true;
@@ -44,7 +44,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] public partial string StreamQuality { get; set; } = "\u25CF Bereit";
     [ObservableProperty] public partial string SleepTimerText { get; set; } = "Aus";
 
-    public string PlayStopTip => IsPlaying ? "Wiedergabe stoppen" : "Wiedergabe starten";
+    public string StatusMarqueeText => $"{CurrentTitle}   \u2022   {StreamQuality}"; public string PlayStopTip => IsPlaying ? "Wiedergabe stoppen" : "Wiedergabe starten";
     public string MuteTip => IsMuted ? "Ton einschalten" : "Stummschalten";
     public string MiniModeTip => IsMiniMode ? "Senderliste einblenden" : "In Mini-Player wechseln";
     public string ThemeTip => $"Theme: {CurrentTheme} (Klick zum Wechseln)";
