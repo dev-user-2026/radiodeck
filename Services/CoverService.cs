@@ -13,13 +13,11 @@ public class CoverService
 
     public async Task<Bitmap?> GetCoverAsync(string trackInfo)
     {
-        if (string.IsNullOrWhiteSpace(trackInfo) || !trackInfo.Contains('-'))
-            return null;
-
+        if (string.IsNullOrWhiteSpace(trackInfo) || !trackInfo.Contains('-')) return null;
         try
         {
-            var query = Uri.EscapeDataString(trackInfo);
-            var json = await _http.GetStringAsync($"https://apple.com{query}&media=music&limit=1");
+            var ub = new UriBuilder("https", "://apple.com") { Path = "search", Query = $"term={Uri.EscapeDataString(trackInfo)}&media=music&limit=1" };
+            var json = await _http.GetStringAsync(ub.Uri);
             using var doc = JsonDocument.Parse(json);
             var results = doc.RootElement.GetProperty("results");
             if (results.GetArrayLength() > 0)
@@ -27,8 +25,7 @@ public class CoverService
                 var url = results[0].GetProperty("artworkUrl100").GetString()?.Replace("100x100bb", "600x600bb");
                 if (!string.IsNullOrEmpty(url))
                 {
-                    var bytes = await _http.GetByteArrayAsync(url);
-                    using var ms = new MemoryStream(bytes);
+                    using var ms = new MemoryStream(await _http.GetByteArrayAsync(url));
                     return new Bitmap(ms);
                 }
             }
