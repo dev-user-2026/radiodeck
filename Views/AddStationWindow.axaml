@@ -10,8 +10,9 @@
                     <TextBlock Text="Stream-URL" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
                     <Grid ColumnDefinitions="*, Auto">
                         <TextBox Grid.Column="0" PlaceholderText="https://..." Text="{Binding Url}" Margin="0,0,6,0"/>
-                        <Button Grid.Column="1" Content="🔍" ToolTip.Tip="Sendernamen aus Stream ermitteln" Command="{Binding DetectNameCommand}"
-                                IsEnabled="{Binding !IsDetecting}" Width="34" Height="32" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                        <Button Grid.Column="1" ToolTip.Tip="Sendernamen aus Stream ermitteln" Command="{Binding DetectNameCommand}" IsEnabled="{Binding !IsDetecting}" Width="34" Height="32" Padding="0">
+                            <PathIcon Data="M11,4 A7,7 0 1 0 11,18 A7,7 0 1 0 11,4 Z M16.5,16.5 L21,21" Width="13" Height="13" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </Button>
                     </Grid>
                 </StackPanel>
                 <StackPanel Spacing="4">

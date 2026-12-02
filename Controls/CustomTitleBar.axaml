@@ -1,22 +1,19 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="RadioDeck.Controls.CustomTitleBar" x:Name="Root">
-    <Border Background="{DynamicResource TitleBarBgBrush}" Height="34"
-            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
-            PointerPressed="OnTitleBarPointerPressed">
+    <Border Background="{DynamicResource TitleBarBgBrush}" Height="34" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1" PointerPressed="OnTitleBarPointerPressed">
         <Grid ColumnDefinitions="Auto, *, Auto">
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="📻" FontSize="14" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding Title, ElementName=Root}" FontSize="12" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0" VerticalAlignment="Center">
+                <PathIcon Data="M4,8 H20 A2,2 0 0 1 22,10 V18 A2,2 0 0 1 20,20 H4 A2,2 0 0 1 2,18 V10 A2,2 0 0 1 4,8 Z M6,12 V16 H13 V12 H6 Z M17.5,14 A1.5,1.5 0 1 0 17.5,14.01 Z M7,8 L17,4" Width="14" Height="14" Foreground="{DynamicResource AccentBrush}"/>
+                <TextBlock Text="{Binding Title, ElementName=Root}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
             </StackPanel>
             <Border Grid.Column="1" Background="Transparent"/>
             <StackPanel Grid.Column="2" Orientation="Horizontal">
                 <ContentPresenter Content="{Binding ExtraContent, ElementName=Root}"/>
-                <Button Content="—" Click="OnMinimizeClick" IsVisible="{Binding ShowMinimize, ElementName=Root}"
-                        Width="36" Height="34" Background="Transparent" BorderThickness="0" CornerRadius="0"
-                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="11"/>
-                <Button Content="✕" Click="OnCloseClick"
-                        Width="36" Height="34" Background="Transparent" BorderThickness="0" CornerRadius="0"
-                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="12"/>
+                <Button Click="OnMinimizeClick" IsVisible="{Binding ShowMinimize, ElementName=Root}" ToolTip.Tip="Minimieren" Width="36" Height="34" Background="Transparent" BorderThickness="0" CornerRadius="0">
+                    <PathIcon Data="M5,12 H19" Width="11" Height="11" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                </Button>
+                <Button Click="OnCloseClick" ToolTip.Tip="Schließen" Width="36" Height="34" Background="Transparent" BorderThickness="0" CornerRadius="0">
+                    <PathIcon Data="M6,6 L18,18 M18,6 L6,18" Width="11" Height="11" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                </Button>
             </StackPanel>
         </Grid>
     </Border>

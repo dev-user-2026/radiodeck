@@ -1,41 +1,61 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:RadioDeck.ViewModels" xmlns:controls="using:RadioDeck.Controls"
         x:Class="RadioDeck.Views.MainWindow" x:DataType="vm:MainViewModel" Title="RadioDeck"
-        SizeToContent="Width" Height="460" CanResize="False"
+        SizeToContent="Width" Height="450" CanResize="False"
         WindowDecorations="None" TransparencyLevelHint="Transparent" Background="Transparent" WindowStartupLocation="CenterScreen">
     <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
         <Grid RowDefinitions="Auto, *">
             <controls:CustomTitleBar Grid.Row="0" Title="RadioDeck">
                 <controls:CustomTitleBar.ExtraContent>
                     <StackPanel Orientation="Horizontal">
-                        <Button Content="🎨" ToolTip.Tip="Theme wechseln (Hell/Dunkel/Farbe)" Command="{Binding CycleThemeCommand}" Width="34" Height="34" Background="Transparent" BorderThickness="0"/>
-                        <Button Content="◧" ToolTip.Tip="Mini-Player umschalten" Command="{Binding ToggleMiniModeCommand}" Width="34" Height="34" Background="Transparent" BorderThickness="0"/>
+                        <Button ToolTip.Tip="{Binding ThemeTip}" Command="{Binding CycleThemeCommand}" Width="36" Height="34" Background="Transparent" BorderThickness="0">
+                            <PathIcon Data="M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 Z M12,5 V19 A7,7 0 0 1 12,5 Z" Width="13" Height="13" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </Button>
+                        <Button ToolTip.Tip="{Binding MiniModeTip}" Command="{Binding ToggleMiniModeCommand}" Width="36" Height="34" Background="Transparent" BorderThickness="0">
+                            <PathIcon Data="M3,5 H21 V19 H3 Z M13,5 V19" Width="13" Height="13" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </Button>
                     </StackPanel>
                 </controls:CustomTitleBar.ExtraContent>
             </controls:CustomTitleBar>
             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="14" Spacing="14">
-                <Border Width="245" Background="{DynamicResource CardBgBrush}" CornerRadius="8" Padding="14">
+                <Border Width="255" Background="{DynamicResource CardBgBrush}" CornerRadius="8" Padding="14">
                     <StackPanel Spacing="10" VerticalAlignment="Center">
-                        <Border Width="180" Height="180" CornerRadius="8" ClipToBounds="True" Background="#26262B">
+                        <Border Width="185" Height="170" CornerRadius="8" ClipToBounds="True" Background="#222226">
                             <Panel>
-                                <TextBlock Text="📻" FontSize="54" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.3"/>
+                                <PathIcon Data="M4,8 H20 A2,2 0 0 1 22,10 V18 A2,2 0 0 1 20,20 H4 A2,2 0 0 1 2,18 V10 A2,2 0 0 1 4,8 Z M6,12 V16 H13 V12 H6 Z M17.5,14 A1.5,1.5 0 1 0 17.5,14.01 Z M7,8 L17,4" Width="46" Height="46" Opacity="0.25" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 <Image Source="{Binding AlbumCover}" Stretch="UniformToFill"/>
                             </Panel>
                         </Border>
                         <TextBlock Text="{Binding SelectedStation.Name, FallbackValue='Kein Sender'}" FontWeight="Bold" FontSize="15" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimaryBrush}"/>
                         <TextBlock Text="{Binding CurrentTitle}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" Height="34"/>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
-                            <TextBlock Text="{Binding StreamQuality}" FontSize="11" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
-                            <Button Content="{Binding AdDuckText}" Command="{Binding ToggleAdDuckingCommand}" FontSize="10" Padding="6,2"/>
+                        <TextBlock Text="{Binding StreamQuality}" FontSize="11" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="14">
+                            <Button ToolTip.Tip="{Binding AdDuckTip}" Command="{Binding ToggleAdDuckingCommand}" Width="34" Height="34" CornerRadius="17" Padding="0" Background="Transparent" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                                <PathIcon Data="M12,2 L4,5 V11 C4,16.5 7.4,21.5 12,23 C16.6,21.5 20,16.5 20,11 V5 L12,2 Z" Width="14" Height="14" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </Button>
+                            <Button ToolTip.Tip="{Binding PlayStopTip}" Command="{Binding TogglePlayStopCommand}" Width="44" Height="44" CornerRadius="22" Padding="0" Background="{DynamicResource AccentBrush}">
+                                <Panel>
+                                    <PathIcon IsVisible="{Binding !IsPlaying}" Data="M8,5 V19 L19,12 Z" Width="16" Height="16" Foreground="#111827"/>
+                                    <PathIcon IsVisible="{Binding IsPlaying}" Data="M6,6 H18 V18 H6 Z" Width="14" Height="14" Foreground="#111827"/>
+                                </Panel>
+                            </Button>
+                            <Button ToolTip.Tip="{Binding SleepTip}" Command="{Binding CycleSleepTimerCommand}" Width="34" Height="34" CornerRadius="17" Padding="0" Background="Transparent" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                                <PathIcon Data="M12,4 A8,8 0 1 0 12,20 A8,8 0 1 0 12,4 Z M12,7 V12 L15,14 M9,2 H15" Width="14" Height="14" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </Button>
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
-                            <Button Content="{Binding PlayStopText}" Command="{Binding TogglePlayStopCommand}" Width="115" Height="32" HorizontalContentAlignment="Center" Background="{DynamicResource AccentBrush}" Foreground="#111827" FontWeight="SemiBold"/>
-                            <Button Content="{Binding SleepTimerText, StringFormat='⏱ {0}'}" ToolTip.Tip="Sleep-Timer (15/30/60 Min)" Command="{Binding CycleSleepTimerCommand}" Height="32" Padding="8,0"/>
-                        </StackPanel>
-                        <Grid ColumnDefinitions="Auto, Auto, *, Auto, 36" VerticalAlignment="Center">
-                            <Button Grid.Column="0" Content="{Binding MuteIcon}" Command="{Binding ToggleMuteCommand}" Padding="5,3" Margin="0,0,4,0"/>
-                            <Button Grid.Column="1" Content="-" Command="{Binding VolumeDownCommand}" Width="24" Height="24" Padding="0" HorizontalContentAlignment="Center"/>
-                            <Slider Grid.Column="2" Minimum="0" Maximum="100" Value="{Binding Volume}" Margin="5,0" VerticalAlignment="Center"/>
-                            <Button Grid.Column="3" Content="+" Command="{Binding VolumeUpCommand}" Width="24" Height="24" Padding="0" HorizontalContentAlignment="Center"/>
+                        <Grid ColumnDefinitions="Auto, Auto, *, Auto, 34" VerticalAlignment="Center">
+                            <Button Grid.Column="0" ToolTip.Tip="{Binding MuteTip}" Command="{Binding ToggleMuteCommand}" Width="26" Height="26" Padding="0" Margin="0,0,4,0" Background="Transparent">
+                                <Panel>
+                                    <PathIcon IsVisible="{Binding !IsMuted}" Data="M3,9 H7 L12,4 V20 L7,15 H3 Z M16,8 A5,5 0 0 1 16,16" Width="13" Height="13" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <PathIcon IsVisible="{Binding IsMuted}" Data="M3,9 H7 L12,4 V20 L7,15 H3 Z M16,9 L21,15 M21,9 L16,15" Width="13" Height="13" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </Panel>
+                            </Button>
+                            <Button Grid.Column="1" ToolTip.Tip="Leiser (-5%)" Command="{Binding VolumeDownCommand}" Width="24" Height="24" Padding="0" Background="Transparent">
+                                <PathIcon Data="M5,12 H19" Width="10" Height="10" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </Button>
+                            <Slider Grid.Column="2" Minimum="0" Maximum="100" Value="{Binding Volume}" Margin="4,0" VerticalAlignment="Center"/>
+                            <Button Grid.Column="3" ToolTip.Tip="Lauter (+5%)" Command="{Binding VolumeUpCommand}" Width="24" Height="24" Padding="0" Background="Transparent">
+                                <PathIcon Data="M12,5 V19 M5,12 H19" Width="10" Height="10" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </Button>
                             <TextBlock Grid.Column="4" Text="{Binding Volume, StringFormat='{}{0}%'}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                         </Grid>
                     </StackPanel>
@@ -43,9 +63,14 @@
                 <Grid Width="265" RowDefinitions="Auto, *" IsVisible="{Binding !IsMiniMode}">
                     <Grid Grid.Row="0" ColumnDefinitions="*, Auto" Margin="0,0,0,8">
                         <TextBlock Grid.Column="0" Text="Sender" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <Button Grid.Column="1" Content="+ Neu" Click="OnAddClick" Padding="10,4" Background="{DynamicResource AccentBrush}" Foreground="#111827" FontWeight="SemiBold"/>
+                        <Button Grid.Column="1" ToolTip.Tip="Neuen Sender hinzufügen" Click="OnAddClick" Width="30" Height="30" CornerRadius="15" Padding="0" Background="{DynamicResource AccentBrush}">
+                            <PathIcon Data="M12,5 V19 M5,12 H19" Width="13" Height="13" Foreground="#111827"/>
+                        </Button>
                     </Grid>
-                    <ListBox Grid.Row="1" ItemsSource="{Binding Stations}" SelectedItem="{Binding SelectedStation}" CornerRadius="6">
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Stations}" SelectedItem="{Binding SelectedStation}" CornerRadius="8" Background="{DynamicResource CardBgBrush}">
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="10,6"/></Style>
+                        </ListBox.Styles>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Grid ColumnDefinitions="*, Auto" ToolTip.Tip="{Binding Url}" Background="Transparent">
@@ -59,7 +84,9 @@
                                         </ContextMenu>
                                     </Grid.ContextMenu>
                                     <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    <Button Grid.Column="1" Content="🗑" Padding="6,3" Click="OnDeleteClick" Margin="6,0,0,0"/>
+                                    <Button Grid.Column="1" ToolTip.Tip="Sender löschen" Click="OnDeleteClick" Width="26" Height="26" Padding="0" Background="Transparent" HorizontalAlignment="Right">
+                                        <PathIcon Data="M4,7 H20 M9,7 V4 H15 V7 M6,7 L7,20 H17 L18,7" Width="12" Height="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </Button>
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

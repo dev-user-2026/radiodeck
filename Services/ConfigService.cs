@@ -11,23 +11,15 @@ public class ConfigService
 
     public AppConfig Load()
     {
-        if (File.Exists(_path))
-        {
-            var cfg = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(_path));
-            if (cfg != null) return cfg;
-        }
-
-        var def = new AppConfig();
-        def.Stations.Add(new Station { Name = "SWR3", Url = "https://swr.de" });
-        def.Stations.Add(new Station { Name = "Deutschlandfunk", Url = "https://dlf.de" });
-        def.LastPlayedUrl = def.Stations[0].Url;
+        if (File.Exists(_path) && JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(_path)) is { } cfg) return cfg;
+        var u1 = new UriBuilder("https", "liveradio.swr.de") { Path = "sw282p3/swr3/play.mp3" }.Uri.ToString();
+        var u2 = new UriBuilder("https", "st01.sslstream.dlf.de") { Path = "dlf/01/128/mp3/stream.mp3" }.Uri.ToString();
+        var def = new AppConfig { LastPlayedUrl = u1 };
+        def.Stations.Add(new Station { Name = "SWR3", Url = u1 });
+        def.Stations.Add(new Station { Name = "Deutschlandfunk", Url = u2 });
         Save(def);
         return def;
     }
 
-    public void Save(AppConfig cfg)
-    {
-        var json = JsonSerializer.Serialize(cfg, new JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(_path, json, new System.Text.UTF8Encoding(false));
-    }
+    public void Save(AppConfig cfg) => File.WriteAllText(_path, JsonSerializer.Serialize(cfg, new JsonSerializerOptions { WriteIndented = true }), new System.Text.UTF8Encoding(false));
 }

@@ -30,15 +30,19 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] public partial int Volume { get; set; } = 80;
     [ObservableProperty] public partial bool IsMuted { get; set; }
     [ObservableProperty] public partial bool IsMiniMode { get; set; }
+    partial void OnIsMiniModeChanged(bool value) => OnPropertyChanged(nameof(MiniModeTip));
     [ObservableProperty] public partial AppColorTheme CurrentTheme { get; set; } = AppColorTheme.AmberDark;
     [ObservableProperty] public partial bool AutoAdDucking { get; set; } = true;
     [ObservableProperty] public partial bool IsAdActive { get; set; }
     [ObservableProperty] public partial string StreamQuality { get; set; } = "● Bereit";
     [ObservableProperty] public partial string SleepTimerText { get; set; } = "Aus";
 
-    public string PlayStopText => IsPlaying ? "⏹ Stop" : "▶ Play";
-    public string MuteIcon => IsMuted || Volume == 0 ? "🔇" : "🔊";
-    public string AdDuckText => AutoAdDucking ? (IsAdActive ? "🔇 Werbung (Leise)" : "🛡 Auto-Leise: AN") : "🛡 Auto-Leise: AUS";
+    public string PlayStopTip => IsPlaying ? "Wiedergabe stoppen" : "Wiedergabe starten";
+    public string MuteTip => IsMuted ? "Ton einschalten" : "Stummschalten";
+    public string MiniModeTip => IsMiniMode ? "Senderliste einblenden" : "In Mini-Player wechseln";
+    public string ThemeTip => $"Theme: {CurrentTheme} (Klick zum Wechseln)";
+    public string AdDuckTip => !AutoAdDucking ? "Auto-Werbe-Leise: Aus" : (IsAdActive ? "Werbung erkannt (Lautstärke reduziert)" : "Auto-Werbe-Leise: Aktiv");
+    public string SleepTip => _sleepSec == 0 ? "Sleep-Timer: Aus (Klick für 15 Min.)" : $"Sleep-Timer aktiv: {SleepTimerText} verbleibend";
 
     public MainViewModel()
     {
@@ -62,11 +66,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     }
 
     partial void OnSelectedStationChanged(Station? value) { if (value != null && !_init) Play(); }
-    partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(PlayStopText));
-    partial void OnIsMutedChanged(bool value) { _player.Mute = value; OnPropertyChanged(nameof(MuteIcon)); }
-    partial void OnCurrentThemeChanged(AppColorTheme value) { ThemeService.ApplyTheme(value); Save(); }
-    partial void OnAutoAdDuckingChanged(bool value) { ApplyVol(); OnPropertyChanged(nameof(AdDuckText)); Save(); }
-    partial void OnIsAdActiveChanged(bool value) => OnPropertyChanged(nameof(AdDuckText));
+    partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(PlayStopTip));
+    partial void OnIsMutedChanged(bool value) { _player.Mute = value; OnPropertyChanged(nameof(MuteTip)); }
+    partial void OnCurrentThemeChanged(AppColorTheme value) { ThemeService.ApplyTheme(value); OnPropertyChanged(nameof(ThemeTip)); Save(); }
+    partial void OnAutoAdDuckingChanged(bool value) { ApplyVol(); OnPropertyChanged(nameof(AdDuckTip)); Save(); }
+    partial void OnIsAdActiveChanged(bool value) => OnPropertyChanged(nameof(AdDuckTip));
 
     partial void OnVolumeChanged(int value)
     {
@@ -74,7 +78,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (c != value) { Volume = c; return; }
         ApplyVol();
         if (c > 0 && IsMuted) IsMuted = false;
-        OnPropertyChanged(nameof(MuteIcon)); Save();
+        OnPropertyChanged(nameof(MuteTip)); Save();
     }
 
     private void ApplyVol() => _player.Volume = (AutoAdDucking && IsAdActive) ? Math.Min(Volume, 15) : Volume;
@@ -85,7 +89,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             StreamQuality = $"● {t.Codec} · {t.Bitrate / 1000} kbps";
         if (_sleepSec > 0 && --_sleepSec >= 0)
         {
-            SleepTimerText = _sleepSec == 0 ? "Aus" : TimeSpan.FromSeconds(_sleepSec).ToString(@"mm\:ss");
+            SleepTimerText = _sleepSec == 0 ? "Aus" : TimeSpan.FromSeconds(_sleepSec).ToString(@"mm\:ss"); OnPropertyChanged(nameof(SleepTip));
             if (_sleepSec <= 10 && _sleepSec > 0) _player.Volume = (int)(Volume * (_sleepSec / 10.0));
             if (_sleepSec == 0) Stop();
         }
@@ -97,7 +101,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [RelayCommand] private void VolumeDown() => Volume = Math.Max(0, Volume - 5);
     [RelayCommand] private void ToggleMiniMode() => IsMiniMode = !IsMiniMode;
     [RelayCommand] private void ToggleAdDucking() => AutoAdDucking = !AutoAdDucking;
-    [RelayCommand] private void CycleSleepTimer() { int m = _sleepSec switch { 0 => 15, <= 900 => 30, <= 1800 => 60, _ => 0 }; _sleepSec = m * 60; SleepTimerText = m == 0 ? "Aus" : $"{m}:00"; ApplyVol(); }
+    [RelayCommand] private void CycleSleepTimer() { int m = _sleepSec switch { 0 => 15, <= 900 => 30, <= 1800 => 60, _ => 0 }; _sleepSec = m * 60; SleepTimerText = m == 0 ? "Aus" : $"{m}:00"; OnPropertyChanged(nameof(SleepTip)); ApplyVol(); }
     [RelayCommand] private void CycleTheme() { var all = Enum.GetValues<AppColorTheme>(); CurrentTheme = all[(Array.IndexOf(all, CurrentTheme) + 1) % all.Length]; }
 
     public void AddOrUpdateStation(Station? old, Station updated)
