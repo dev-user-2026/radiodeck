@@ -134,7 +134,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private void Play()
     {
         if (SelectedStation == null) return;
-        Stop(); _stationCts = new CancellationTokenSource(); var ct = _stationCts.Token; _metaTick = 0; IsAdActive = false; IsPlaying = true;
+        Stop(); _stationCts = new CancellationTokenSource(); var ct = _stationCts.Token; _metaTick = 0; _blockedOldTrack = null; IsAdActive = false; IsPlaying = true;
         CurrentTitle = $"Verbinde mit {SelectedStation.Name}..."; StreamQuality = "Verbinde..."; AlbumCover = null;
         LastPlayedUrl = SelectedStation.Url; Save();
         var media = new Media(_libVlc, new Uri(SelectedStation.Url));
