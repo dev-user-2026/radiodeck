@@ -1,0 +1,38 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:RadioDeck.ViewModels" xmlns:controls="using:RadioDeck.Controls"
+        x:Class="RadioDeck.Views.AddStationWindow" x:DataType="vm:AddStationViewModel"
+        Title="{Binding DialogTitle}" Width="400" SizeToContent="Height" CanResize="False"
+        WindowDecorations="None" TransparencyLevelHint="Transparent" Background="Transparent" WindowStartupLocation="CenterOwner">
+    <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+        <StackPanel>
+            <controls:CustomTitleBar Title="{Binding DialogTitle}" ShowMinimize="False"/>
+            <StackPanel Margin="20" Spacing="12">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Stream-URL" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    <Grid ColumnDefinitions="*, Auto">
+                        <TextBox Grid.Column="0" PlaceholderText="https://..." Text="{Binding Url}" Margin="0,0,6,0"/>
+                        <Button Grid.Column="1" Content="🔍" ToolTip.Tip="Sendernamen aus Stream ermitteln" Command="{Binding DetectNameCommand}"
+                                IsEnabled="{Binding !IsDetecting}" Width="34" Height="32" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                    </Grid>
+                </StackPanel>
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Sendername" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    <TextBox PlaceholderText="z.B. SWR3" Text="{Binding Name}"/>
+                </StackPanel>
+                <Border IsVisible="{Binding ShowOverwritePrompt}" Background="#332B00" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="6" Padding="10">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{Binding OverwriteMessage}" TextWrapping="Wrap" FontSize="12" Foreground="#FDE68A"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Content="Beibehalten" Command="{Binding KeepExistingNameCommand}" FontSize="12" Padding="8,4"/>
+                            <Button Content="Überschreiben" Command="{Binding ConfirmOverwriteCommand}" FontSize="12" Padding="8,4"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="{Binding StatusText}" IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,4,0,0">
+                    <Button Content="Abbrechen" Click="OnCancelClick" Width="95" HorizontalContentAlignment="Center"/>
+                    <Button Content="Speichern" Command="{Binding SaveCommand}" Width="95" HorizontalContentAlignment="Center" Background="{DynamicResource AccentBrush}" Foreground="#111827" FontWeight="SemiBold"/>
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

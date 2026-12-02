@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:RadioDeck.Controls"
+        x:Class="RadioDeck.Views.CloseConfirmWindow" Title="RadioDeck beenden"
+        Width="380" SizeToContent="Height" CanResize="False"
+        WindowDecorations="None" TransparencyLevelHint="Transparent" Background="Transparent"
+        WindowStartupLocation="CenterOwner">
+    <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+            BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+        <StackPanel>
+            <controls:CustomTitleBar Title="RadioDeck" ShowMinimize="False"/>
+            <StackPanel Margin="20" Spacing="16">
+                <TextBlock Text="Möchtest du RadioDeck beenden oder im Hintergrund weiterlaufen lassen?"
+                           TextWrapping="Wrap" FontSize="13" TextAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
+                    <Button Content="Tray" Click="OnTrayClick" Width="90" HorizontalContentAlignment="Center"
+                            Background="{DynamicResource AccentBrush}" Foreground="#111827" FontWeight="SemiBold"/>
+                    <Button Content="Beenden" Click="OnExitClick" Width="90" HorizontalContentAlignment="Center"/>
+                    <Button Content="Abbrechen" Click="OnCancelClick" Width="90" HorizontalContentAlignment="Center"/>
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>
