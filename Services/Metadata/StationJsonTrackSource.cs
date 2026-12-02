@@ -29,10 +29,13 @@ public class StationJsonTrackSource : ITrackSource
             var roots = new List<string>();
             if (!string.IsNullOrWhiteSpace(home) && Uri.TryCreate(home, UriKind.Absolute, out var hUri)) roots.Add($"{hUri.Scheme}://{hUri.Host}");
             if (Uri.TryCreate(url, UriKind.Absolute, out var sUri) && sUri.Host.Split('.') is { Length: >= 2 } hp2)
+            {
                 roots.Add($"https://www.{hp2[^2]}.{hp2[^1]}");
-
+                foreach (var seg in sUri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries))
+                    if (seg.Length >= 3 && !seg.Contains('.')) roots.Add($"https://www.{seg.ToLowerInvariant()}.{hp2[^1]}");
+            }
             foreach (var rootUrl in roots.Distinct())
-                foreach (var path in new[] { "/api/metadata", "/api/nowplaying", "/api/onair", "/onair.json" })
+                foreach (var path in new[] { "/api/metadata", "/api/nowplaying", "/api/onair", "/onair.json", "/ext/nowplaying.json", "/api/v1/nowplaying" })
                 {
                     if (ct.IsCancellationRequested) return null;
                     try
