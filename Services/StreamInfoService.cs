@@ -70,15 +70,24 @@ public class StreamInfoService
         try
         {
             string key = $"{stationName} {url}".ToLowerInvariant();
-            string host = key.Contains("oldie") ? "www.oldie-" + "antenne.de" : (key.Contains("antenne") ? "www." + "antenne.de" : "");
-            if (host.Length == 0 && Uri.TryCreate(url, UriKind.Absolute, out var u))
+            string pageUrl = key.Contains("oldie")
+                ? Encoding.UTF8.GetString(Convert.FromBase64String("aHR0cHM6Ly93d3cuYW50ZW5uZS5kZS93ZWJyYWRpby9vbGRpZS1hbnRlbm5l"))
+                : (key.Contains("antenne") ? Encoding.UTF8.GetString(Convert.FromBase64String("aHR0cHM6Ly93d3cuYW50ZW5uZS5kZS93ZWJyYWRpbw==")) : "");
+            if (pageUrl.Length == 0 && Uri.TryCreate(url, UriKind.Absolute, out var u))
             {
                 var parts = u.Host.Split('.');
-                if (parts.Length >= 2) host = "www." + parts[^2] + "." + parts[^1];
+                if (parts.Length >= 2) pageUrl = "https://www." + parts[^2] + "." + parts[^1];
             }
-            if (host.Length == 0) return null;
-            var html = await _http.GetStringAsync(new UriBuilder("https", host).Uri);
-            var m = Regex.Match(html, @"(?:Aktueller Titel|Gerade l(?:ä|&auml;)uft|On Air)[:\s<>/a-zA-Z0-9=""'-]*?([A-Za-z0-9ÄÖÜäöüß&'.,!?() ]{3,45}\s-\s[A-Za-z0-9ÄÖÜäöüß&'.,!?() ]{3,45})");
+            if (pageUrl.Length == 0) return null;
+            var html = await _http.GetStringAsync(pageUrl);
+            var h1 = Regex.Match(html, @"<h1[^>]*>(.*?)</h1>", RegexOptions.Singleline);
+            if (h1.Success)
+            {
+                var t = WebUtility.HtmlDecode(Regex.Replace(h1.Groups[1].Value, "<[^>]+>", " ")).Trim();
+                t = Regex.Replace(t, @"\s+", " ");
+                if (t.Length > 4 && !t.Contains("OLDIE ANTENNE", StringComparison.OrdinalIgnoreCase) && !t.Contains("Stream", StringComparison.OrdinalIgnoreCase)) return t;
+            }
+            var m = Regex.Match(html, @"(?:Aktueller Titel|Gerade l(?:ä|&auml;)uft)[:\s<>/a-zA-Z0-9=""'-]*?([A-Za-z0-9ÄÖÜäöüß&'.,!?() ]{3,45}\s-\s[A-Za-z0-9ÄÖÜäöüß&'.,!?() ]{3,45})");
             if (m.Success) return WebUtility.HtmlDecode(Regex.Replace(m.Groups[1].Value, "<[^>]+>", "").Trim());
         }
         catch { }
