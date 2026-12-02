@@ -1,5 +1,5 @@
 param([switch]$NoRun)
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 Set-Location $PSScriptRoot
 dotnet build -c Release
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
