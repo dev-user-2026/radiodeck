@@ -2,6 +2,15 @@
         x:Class="RadioDeck.Views.MainWindow" x:DataType="vm:MainViewModel" Title="RadioDeck"
         SizeToContent="Width" Height="450" CanResize="False"
         WindowDecorations="None" TransparencyLevelHint="Transparent" Background="Transparent" WindowStartupLocation="CenterScreen">
+    <Window.Styles>
+        <Style Selector="Button:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        </Style>
+        <Style Selector="Button:pointerover PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+    </Window.Styles>
     <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
         <Grid RowDefinitions="Auto, *">
             <controls:CustomTitleBar Grid.Row="0" Title="RadioDeck">
@@ -32,10 +41,10 @@
                             <Button ToolTip.Tip="{Binding AdDuckTip}" Command="{Binding ToggleAdDuckingCommand}" Width="34" Height="34" CornerRadius="17" Padding="0" Background="Transparent" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
                                 <PathIcon Data="M12,2 L4,5 V11 C4,16.5 7.4,21.5 12,23 C16.6,21.5 20,16.5 20,11 V5 L12,2 Z" Width="14" Height="14" Foreground="{DynamicResource TextPrimaryBrush}"/>
                             </Button>
-                            <Button ToolTip.Tip="{Binding PlayStopTip}" Command="{Binding TogglePlayStopCommand}" Width="44" Height="44" CornerRadius="22" Padding="0" Background="{DynamicResource AccentBrush}">
+                            <Button ToolTip.Tip="{Binding PlayStopTip}" Command="{Binding TogglePlayStopCommand}" Width="44" Height="44" CornerRadius="22" Padding="0" Background="Transparent" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
                                 <Panel>
-                                    <PathIcon IsVisible="{Binding !IsPlaying}" Data="M8,5 V19 L19,12 Z" Width="16" Height="16" Foreground="#111827"/>
-                                    <PathIcon IsVisible="{Binding IsPlaying}" Data="M6,6 H18 V18 H6 Z" Width="14" Height="14" Foreground="#111827"/>
+                                    <PathIcon IsVisible="{Binding !IsPlaying}" Data="M8,5 V19 L19,12 Z" Width="16" Height="16" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <PathIcon IsVisible="{Binding IsPlaying}" Data="M6,6 H18 V18 H6 Z" Width="14" Height="14" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                 </Panel>
                             </Button>
                             <Button ToolTip.Tip="{Binding SleepTip}" Command="{Binding CycleSleepTimerCommand}" Width="34" Height="34" CornerRadius="17" Padding="0" Background="Transparent" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
@@ -63,8 +72,8 @@
                 <Grid Width="355" RowDefinitions="Auto, *" IsVisible="{Binding !IsMiniMode}">
                     <Grid Grid.Row="0" ColumnDefinitions="*, Auto" Margin="0,0,0,8">
                         <TextBlock Grid.Column="0" Text="Sender" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <Button Grid.Column="1" ToolTip.Tip="Neuen Sender hinzufügen" Click="OnAddClick" Width="30" Height="30" CornerRadius="15" Padding="0" Background="{DynamicResource AccentBrush}">
-                            <PathIcon Data="M11,5 H13 V11 H19 V13 H13 V19 H11 V13 H5 V11 H11 Z" Width="13" Height="13" Foreground="#111827"/>
+                        <Button Grid.Column="1" ToolTip.Tip="Neuen Sender hinzufügen" Click="OnAddClick" Width="30" Height="30" CornerRadius="15" Padding="0" Background="Transparent" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                            <PathIcon Data="M11,5 H13 V11 H19 V13 H13 V19 H11 V13 H5 V11 H11 Z" Width="13" Height="13" Foreground="{DynamicResource TextPrimaryBrush}"/>
                         </Button>
                     </Grid>
                     <ListBox Grid.Row="1" ItemsSource="{Binding Stations}" SelectedItem="{Binding SelectedStation}" CornerRadius="8" Background="{DynamicResource CardBgBrush}">
