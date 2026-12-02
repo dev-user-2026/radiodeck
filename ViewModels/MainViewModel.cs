@@ -159,7 +159,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         return true;
     }
 
-    private async System.Threading.Tasks.Task PollIcyAsync(string url) { if (await _streamInfo.FetchCurrentTrackAsync(url) is { } t && IsValidTrack(t) && t != CurrentTitle && IsPlaying) ApplyTitle(t); }
+    private async System.Threading.Tasks.Task PollIcyAsync(string url) { if (await _streamInfo.FetchCurrentTrackAsync(url, SelectedStation?.Name) is { } t && IsValidTrack(t) && t != CurrentTitle && IsPlaying) ApplyTitle(t); }
 
     private async void ApplyTitle(string title)
     {
