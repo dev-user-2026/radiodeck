@@ -154,7 +154,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if ((e.MetadataType == MetadataType.NowPlaying || e.MetadataType == MetadataType.Title) && sender is Media m && (new[] { m.Meta(MetadataType.NowPlaying), m.Meta(MetadataType.Title) }.FirstOrDefault(x => IsValidTrack(x))) is { Length: > 0 } title && IsValidTrack(title) && title != CurrentTitle)
         {
             var ct = _stationCts?.Token ?? default;
-            Dispatcher.UIThread.Post(() => { _hasVlcMeta = true; ApplyTitle(new TrackResult(title), ct); });
+            _ = System.Threading.Tasks.Task.Run(async () => { if (_hasVlcMeta) await System.Threading.Tasks.Task.Delay(8000, ct); Dispatcher.UIThread.Post(() => { _hasVlcMeta = true; ApplyTitle(new TrackResult(title), ct); }); }, ct);
         }
     }
 
