@@ -11,7 +11,7 @@ namespace RadioDeck.Services;
 
 public class StreamInfoService
 {
-    private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromSeconds(3) };
+    private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromSeconds(4) };
 
     private async Task<HttpResponseMessage> GetIcyAsync(Uri uri)
     {
@@ -30,6 +30,7 @@ public class StreamInfoService
 
     public async Task<string?> FetchCurrentTrackAsync(string url, string? stationName = null)
     {
+        var webTask = FetchWebFallbackAsync(url, stationName);
         if (Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
         {
             try
@@ -40,12 +41,11 @@ public class StreamInfoService
                 {
                     await using var stream = await resp.Content.ReadAsStreamAsync();
                     var skip = new byte[Math.Min(metaInt, 8192)];
-                    for (int block = 0; block < 1; block++)
+                    int rem = metaInt;
+                    while (rem > 0) { int r = await stream.ReadAsync(skip.AsMemory(0, Math.Min(rem, skip.Length))); if (r <= 0) break; rem -= r; }
+                    int lenByte = stream.ReadByte();
+                    if (lenByte > 0)
                     {
-                        int rem = metaInt;
-                        while (rem > 0) { int r = await stream.ReadAsync(skip.AsMemory(0, Math.Min(rem, skip.Length))); if (r <= 0) break; rem -= r; }
-                        int lenByte = stream.ReadByte();
-                        if (lenByte <= 0) continue;
                         var metaBuf = new byte[lenByte * 16];
                         int off = 0;
                         while (off < metaBuf.Length) { int r = await stream.ReadAsync(metaBuf.AsMemory(off, metaBuf.Length - off)); if (r <= 0) break; off += r; }
@@ -62,7 +62,7 @@ public class StreamInfoService
             }
             catch { }
         }
-        return await FetchWebFallbackAsync(url, stationName);
+        return await webTask;
     }
 
     private async Task<string?> FetchWebFallbackAsync(string url, string? stationName)
@@ -75,15 +75,16 @@ public class StreamInfoService
             if (slug.Length >= 4)
             {
                 var orbBase = Encoding.UTF8.GetString(Convert.FromBase64String("aHR0cHM6Ly9vbmxpbmVyYWRpb2JveC5jb20vZGUv"));
-                var req = new HttpRequestMessage(HttpMethod.Get, orbBase + slug + "/");
+                var req = new HttpRequestMessage(HttpMethod.Get, $"{orbBase}{slug}/?_={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}");
                 req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0");
+                req.Headers.TryAddWithoutValidation("Cache-Control", "no-cache, no-store");
                 var html = await (await _http.SendAsync(req)).Content.ReadAsStringAsync();
-                var m = Regex.Match(html, @"class=""tablelist-schedule""[\s\S]*?<td class=""track_history_item""[^>]*>(.*?)</td>", RegexOptions.IgnoreCase);
-                if (m.Success)
+                var live = Regex.Match(html, @"class=""(?:station-title|player__title|live-title|track_history_item)""[^>]*>(.*?)</", RegexOptions.IgnoreCase);
+                if (live.Success)
                 {
-                    var t = WebUtility.HtmlDecode(Regex.Replace(m.Groups[1].Value, "<[^>]+>", " ")).Trim();
+                    var t = WebUtility.HtmlDecode(Regex.Replace(live.Groups[1].Value, "<[^>]+>", " ")).Trim();
                     t = Regex.Replace(t, @"\s+", " ");
-                    if (t.Length > 4) return t;
+                    if (t.Length > 4 && t.Contains('-')) return t;
                 }
             }
         }
