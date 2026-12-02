@@ -11,7 +11,7 @@ namespace RadioDeck.Services;
 
 public class StreamInfoService
 {
-    private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromSeconds(6) };
+    private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromSeconds(3) };
 
     private async Task<HttpResponseMessage> GetIcyAsync(Uri uri)
     {
@@ -40,7 +40,7 @@ public class StreamInfoService
                 {
                     await using var stream = await resp.Content.ReadAsStreamAsync();
                     var skip = new byte[Math.Min(metaInt, 8192)];
-                    for (int block = 0; block < 2; block++)
+                    for (int block = 0; block < 1; block++)
                     {
                         int rem = metaInt;
                         while (rem > 0) { int r = await stream.ReadAsync(skip.AsMemory(0, Math.Min(rem, skip.Length))); if (r <= 0) break; rem -= r; }

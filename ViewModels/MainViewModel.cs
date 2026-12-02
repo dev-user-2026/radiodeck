@@ -134,7 +134,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         LastPlayedUrl = SelectedStation.Url; Save();
         var media = new Media(_libVlc, new Uri(SelectedStation.Url));
         media.MetaChanged += OnMetaChanged; _ = media.Parse(MediaParseOptions.ParseNetwork);
-        ApplyVol(); _player.Mute = IsMuted; _player.Play(media);
+        ApplyVol(); _player.Mute = IsMuted; _player.Play(media); _ = PollIcyAsync(SelectedStation.Url);
     }
 
     private void Stop()
@@ -155,6 +155,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         var s = t.Trim();
         if (s.Length <= 4 || s.Equals("mp3", StringComparison.OrdinalIgnoreCase) || s.Equals("aac", StringComparison.OrdinalIgnoreCase) || s.Equals("stream", StringComparison.OrdinalIgnoreCase)) return false;
         if (s.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".aac", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)) return false;
+        if (s.Contains("Das Beste", StringComparison.OrdinalIgnoreCase) || s.Contains("Werbung", StringComparison.OrdinalIgnoreCase) || s.Contains("Nachrichten", StringComparison.OrdinalIgnoreCase)) return false;
         if (SelectedStation != null && (s.Equals(SelectedStation.Name, StringComparison.OrdinalIgnoreCase) || SelectedStation.Name.Contains(s, StringComparison.OrdinalIgnoreCase) || (s.Contains(SelectedStation.Name, StringComparison.OrdinalIgnoreCase) && !s.Contains('-')))) return false;
         return true;
     }
@@ -164,9 +165,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private async void ApplyTitle(string title)
     {
         var clean = System.Text.RegularExpressions.Regex.Replace(title, @"\s+", " ").Trim();
-        if (string.IsNullOrWhiteSpace(clean)) return;
+        if (string.IsNullOrWhiteSpace(clean) || clean == CurrentTitle) return;
+        var st = SelectedStation;
         CurrentTitle = clean; IsAdActive = false; ApplyVol();
-        AlbumCover = await _cover.GetCoverAsync(clean);
+        var bmp = await _cover.GetCoverAsync(clean);
+        if (bmp != null && SelectedStation == st && IsPlaying) AlbumCover = bmp;
     }
 
     private void Save() { if (!_init) _cfgService.Save(new AppConfig { LastPlayedUrl = LastPlayedUrl, Volume = Volume, AutoAdDucking = AutoAdDucking, Theme = CurrentTheme, Stations = Stations.ToList() }); }
