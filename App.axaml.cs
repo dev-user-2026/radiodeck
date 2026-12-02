@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using RadioDeck.ViewModels;
 using RadioDeck.Views;
@@ -18,7 +19,9 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow { DataContext = new MainViewModel() };
+            var winIcon = new WindowIcon(AssetLoader.Open(new Uri("avares://RadioDeck/Assets/radiodeck.png")));
+            if (TrayIcon.GetIcons(this) is { } trayIcons) foreach (var ic in trayIcons) ic.Icon = winIcon;
+            desktop.MainWindow = new MainWindow { DataContext = new MainViewModel(), Icon = winIcon };
             Task.Run(() => { while (Program.ActivateEvent?.WaitOne() == true) Dispatcher.UIThread.Post(ShowMain); });
         }
         base.OnFrameworkInitializationCompleted();
