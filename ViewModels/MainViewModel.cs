@@ -145,7 +145,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private void OnMetaChanged(object? sender, MediaMetaChangedEventArgs e)
     {
-        if (e.MetadataType == MetadataType.NowPlaying && sender is Media m && m.Meta(MetadataType.NowPlaying) is { Length: > 0 } title && title != CurrentTitle)
+        if (e.MetadataType == MetadataType.NowPlaying && sender is Media m && m.Meta(MetadataType.NowPlaying) is { Length: > 0 } title && IsValidTrack(title) && title != CurrentTitle)
             Dispatcher.UIThread.Post(() => ApplyTitle(title));
     }
 
@@ -155,7 +155,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         var s = t.Trim();
         if (s.Length <= 4 || s.Equals("mp3", StringComparison.OrdinalIgnoreCase) || s.Equals("aac", StringComparison.OrdinalIgnoreCase) || s.Equals("stream", StringComparison.OrdinalIgnoreCase)) return false;
         if (s.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".aac", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)) return false;
-        if (SelectedStation != null && (s.Equals(SelectedStation.Name, StringComparison.OrdinalIgnoreCase) || SelectedStation.Name.Contains(s, StringComparison.OrdinalIgnoreCase))) return false;
+        if (SelectedStation != null && (s.Equals(SelectedStation.Name, StringComparison.OrdinalIgnoreCase) || SelectedStation.Name.Contains(s, StringComparison.OrdinalIgnoreCase) || (s.Contains(SelectedStation.Name, StringComparison.OrdinalIgnoreCase) && !s.Contains('-')))) return false;
         return true;
     }
 
