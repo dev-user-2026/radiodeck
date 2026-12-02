@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Linq;
-using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -11,50 +9,72 @@ namespace RadioDeck.Services.Metadata;
 
 public class IcyTrackSource : ITrackSource
 {
-    private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false });
-    public int Rank => 1;
+    private readonly HttpClient _http;
+    public int Rank => 2;
+
+    public IcyTrackSource()
+    {
+        var handler = new HttpClientHandler { AllowAutoRedirect = false };
+        _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("VLC/3.0.20");
+    }
 
     public async Task<TrackResult?> FetchAsync(string url, string? stationName, CancellationToken ct)
     {
-        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)) return null;
-        HttpResponseMessage? resp = null;
         try
         {
-            for (int hop = 0; hop < 4; hop++)
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var current)) return null;
+            HttpResponseMessage? resp = null;
+            for (int hop = 0; hop < 5; hop++)
             {
-                var req = new HttpRequestMessage(HttpMethod.Get, uri);
-                req.Headers.TryAddWithoutValidation("Icy-MetaData", "1");
-                req.Headers.TryAddWithoutValidation("User-Agent", "VLC/3.0.20 LibVLC/3.0.20");
+                using var req = new HttpRequestMessage(HttpMethod.Get, current);
+                req.Headers.Add("Icy-MetaData", "1");
                 resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
                 if ((int)resp.StatusCode is >= 300 and < 400 && resp.Headers.Location is { } loc)
                 {
-                    uri = loc.IsAbsoluteUri ? loc : new Uri(uri, loc);
-                    resp.Dispose(); resp = null; continue;
+                    current = loc.IsAbsoluteUri ? loc : new Uri(current, loc);
+                    resp.Dispose();
+                    continue;
                 }
                 break;
             }
-            if (resp == null) return null;
-            var hVal = resp.Headers.FirstOrDefault(h => h.Key.Equals("icy-metaint", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault();
-            if (!int.TryParse(hVal, out int metaInt) || metaInt <= 0) return null;
-            await using var stream = await resp.Content.ReadAsStreamAsync(ct);
-            var skip = new byte[Math.Min(metaInt, 8192)];
-            for (int block = 0; block < 4; block++)
+            if (resp == null || !resp.Headers.TryGetValues("icy-metaint", out var vals)) return null;
+            using (resp)
             {
-                for (int rem = metaInt; rem > 0;) { int r = await stream.ReadAsync(skip.AsMemory(0, Math.Min(rem, skip.Length)), ct); if (r <= 0) return null; rem -= r; }
-                int lenByte = stream.ReadByte();
-                if (lenByte < 0) return null;
-                if (lenByte == 0) continue;
-                var metaBuf = new byte[lenByte * 16];
-                for (int off = 0; off < metaBuf.Length;) { int r = await stream.ReadAsync(metaBuf.AsMemory(off, metaBuf.Length - off), ct); if (r <= 0) break; off += r; }
-                var text = Encoding.UTF8.GetString(metaBuf);
-                if (text.Contains('\uFFFD')) text = Encoding.Latin1.GetString(metaBuf);
-                var m = Regex.Match(text, "StreamTitle='(.*?)';");
-                var st = m.Success ? m.Groups[1].Value.Trim() : null;
-                if (TrackValidator.IsRealSongTitle(st, stationName)) return new TrackResult(st!);
+                int metaInt = int.Parse(string.Join("", vals));
+                await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+                var buf = new byte[metaInt];
+                for (int blk = 0; blk < 4; blk++)
+                {
+                    int off = 0;
+                    while (off < metaInt)
+                    {
+                        int r = await stream.ReadAsync(buf.AsMemory(off, metaInt - off), ct);
+                        if (r <= 0) return null;
+                        off += r;
+                    }
+                    int len = stream.ReadByte() * 16;
+                    if (len == 0) continue;
+                    var mb = new byte[len];
+                    int moff = 0;
+                    while (moff < len)
+                    {
+                        int r = await stream.ReadAsync(mb.AsMemory(moff, len - moff), ct);
+                        if (r <= 0) break;
+                        moff += r;
+                    }
+                    var raw = Encoding.UTF8.GetString(mb).TrimEnd('\0');
+                    if (raw.Contains("AdCreativeId=", StringComparison.OrdinalIgnoreCase)) return new TrackResult("", IsBreak: true);
+                    var m = Regex.Match(raw, "StreamTitle='(.*?)';");
+                    if (!m.Success) return null;
+                    var title = m.Groups[1].Value.Trim();
+                    if (title.StartsWith("***") && !title.Contains("Einfach gute Musik", StringComparison.OrdinalIgnoreCase))
+                        return new TrackResult("", IsBreak: true);
+                    return TrackValidator.IsRealSongTitle(title, stationName) ? new TrackResult(title) : null;
+                }
             }
         }
         catch { }
-        finally { resp?.Dispose(); }
         return null;
     }
 }

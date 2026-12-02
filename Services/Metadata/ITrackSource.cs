@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 
 namespace RadioDeck.Services.Metadata;
 
-public record TrackResult(string Title, string? CoverUrl = null);
+public record TrackResult(string Title, string? CoverUrl = null, bool IsBreak = false);
 
 public interface ITrackSource
 {

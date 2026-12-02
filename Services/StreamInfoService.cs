@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,65 +11,55 @@ namespace RadioDeck.Services;
 
 public class StreamInfoService
 {
-    private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = true });
-    private readonly string _cachePath = Path.Combine(AppContext.BaseDirectory, "station_sources.json");
-    private readonly Dictionary<string, int> _sourceMap;
-    private readonly HashSet<string> _detecting = new();
-    private readonly ITrackSource[] _sources = [new SwrTrackSource(), new IcyTrackSource(), new StationJsonTrackSource(), new TuneInTrackSource(), new RadioBrowserTrackSource()];
+    private readonly string _mapPath = Path.Combine(AppContext.BaseDirectory, "station_sources.json");
+    private readonly Dictionary<string, int> _sourceMap = new();
+    private readonly ITrackSource[] _sources = [new IcyTrackSource(), new SwrTrackSource(), new StationJsonTrackSource(), new TuneInTrackSource(), new RadioBrowserTrackSource()];
+    private string _detectingUrl = "";
 
     public StreamInfoService()
     {
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("RadioDeck/1.0");
-        _sourceMap = File.Exists(_cachePath) ? JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(_cachePath)) ?? new() : new();
+        try { if (File.Exists(_mapPath)) foreach (var kv in JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(_mapPath)) ?? []) _sourceMap[kv.Key] = kv.Value; } catch { }
     }
 
     private void SaveSource(string url, int rank)
     {
-        lock (_sourceMap)
-        {
-            if (_sourceMap.TryGetValue(url, out int cur) && cur == rank) return;
-            _sourceMap[url] = rank;
-            try { File.WriteAllText(_cachePath, JsonSerializer.Serialize(_sourceMap)); } catch { }
-        }
-    }
-
-    public async Task<string?> ResolveStationNameAsync(string url, CancellationToken ct = default)
-    {
-        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)) return null;
-        try
-        {
-            var req = new HttpRequestMessage(HttpMethod.Get, uri);
-            req.Headers.TryAddWithoutValidation("Icy-MetaData", "1");
-            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
-            return resp.Headers.FirstOrDefault(h => h.Key.Equals("icy-name", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault()?.Trim();
-        }
-        catch { return null; }
+        _sourceMap[url] = rank;
+        try { File.WriteAllText(_mapPath, JsonSerializer.Serialize(_sourceMap)); } catch { }
     }
 
     public async Task<TrackResult?> FetchCurrentTrackAsync(string url, string? stationName, CancellationToken ct)
     {
-        int saved;
-        lock (_sourceMap) { _sourceMap.TryGetValue(url, out saved); }
-        if (saved == 0)
+        if (string.IsNullOrWhiteSpace(url)) return null;
+        var icy = await _sources[0].FetchAsync(url, stationName, ct);
+        if (icy != null) return icy;
+
+        if (_sourceMap.TryGetValue(url, out var saved) && saved > 0 && _sources.FirstOrDefault(s => s.Rank == saved) is { } best)
+            return await best.FetchAsync(url, stationName, ct);
+
+        if (_detectingUrl == url) return null;
+        _detectingUrl = url;
+        try
         {
-            lock (_detecting) { if (!_detecting.Add(url)) return null; }
-            try
+            foreach (var src in _sources.Where(s => s.Rank != 2).OrderBy(s => s.Rank))
             {
-                foreach (var src in _sources)
-                {
-                    if (ct.IsCancellationRequested) return null;
-                    if (await src.FetchAsync(url, stationName, ct) is { } res) { SaveSource(url, src.Rank); return res; }
-                }
+                if (ct.IsCancellationRequested) return null;
+                var res = await src.FetchAsync(url, stationName, ct);
+                if (res != null && !res.IsBreak) { SaveSource(url, src.Rank); return res; }
             }
-            finally { lock (_detecting) { _detecting.Remove(url); } }
-            return null;
         }
-        var ordered = _sources.Where(s => s.Rank >= saved).Concat(_sources.Where(s => s.Rank < saved));
-        foreach (var src in ordered)
+        finally { _detectingUrl = ""; }
+        return null;
+    }
+    public async Task<string?> ResolveStationNameAsync(string url)
+    {
+        try
         {
-            if (ct.IsCancellationRequested) return null;
-            if (await src.FetchAsync(url, stationName, ct) is { } res) { SaveSource(url, src.Rank); return res; }
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(4) };
+            using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, url);
+            using var resp = await http.SendAsync(req, System.Net.Http.HttpCompletionOption.ResponseHeadersRead);
+            if (resp.Headers.TryGetValues("icy-name", out var v)) { var n = string.Join("", v).Trim(); if (!string.IsNullOrWhiteSpace(n)) return n; }
         }
+        catch { }
         return null;
     }
 }

@@ -100,7 +100,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             else if (_player.IsPlaying && StreamQuality.StartsWith("\u25CF Verbinde")) StreamQuality = "Live";
             var np = new[] { m.Meta(MetadataType.NowPlaying), m.Meta(MetadataType.Title) }.FirstOrDefault(x => IsValidTrack(x)) ?? m.Meta(MetadataType.NowPlaying);
             if (IsValidTrack(np) && np != CurrentTitle) ApplyTitle(new TrackResult(np!), _stationCts?.Token ?? default); else if (!string.IsNullOrWhiteSpace(np) && !IsValidTrack(np) && AlbumCover != null) { _blockedOldTrack = CurrentTitle; CurrentTitle = SelectedStation?.Name ?? "Live-Stream"; AlbumCover = null; }
-            else if (++_metaTick % 4 == 1 && SelectedStation != null && _stationCts != null) _ = PollIcyAsync(SelectedStation.Url, _stationCts.Token);
+            else if (++_metaTick % 3 == 1 && SelectedStation != null && _stationCts != null) _ = PollIcyAsync(SelectedStation.Url, _stationCts.Token);
             else if (_player.IsPlaying && CurrentTitle.StartsWith("Verbinde")) CurrentTitle = SelectedStation?.Name ?? "Live-Stream";
         }
         if (_sleepSec > 0 && --_sleepSec >= 0)
